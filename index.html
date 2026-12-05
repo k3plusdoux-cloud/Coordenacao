@@ -572,6 +572,8 @@ function irPara(v) {
 function aviso() {
   const el = $('#aviso');
   if (!cfg.url) { el.innerHTML = `<div class="banner">⚠ App ainda não conectado à planilha. Os registros ficam guardados aqui até conectar.<button class="p" onclick="abrirConfig()">Conectar</button></div>`; return; }
+  if (/\/dev(\?|$)/.test(cfg.url)) { el.innerHTML = `<div class="banner">⚠ O endereço salvo termina em <b>/dev</b> (endereço de teste do Apps Script, que só funciona dentro do editor). Troque pelo endereço que termina em <b>/exec</b>.<button class="p" onclick="abrirConfig()">Corrigir</button></div>`; return; }
+  if (syncErro && !S.equipe.length) { el.innerHTML = `<div class="banner">⚠ Não consegui ler a planilha: ${esc(syncErro)}<button class="p" onclick="abrirConfig()">Ver conexão</button></div>`; return; }
   const ult = S.escala.map(r => r.Data).sort().pop();
   if (ult && ult < P.addDays(hoje(), 7)) { el.innerHTML = `<div class="banner">📅 A escala DSR cadastrada vai só até ${br(ult)}. Me mande a escala do próximo mês para eu incluir na aba "Escala DSR".</div>`; return; }
   el.innerHTML = '';
