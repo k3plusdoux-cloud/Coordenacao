@@ -470,7 +470,7 @@ function resumoPessoa(nome, compacto) {
     ...banco().filter(o => o.Colaborador === nome).map(o => ({ d: o.Data, t: `${o.Tipo} ${o['Horas (h:mm)']}`, x: o.Motivo || '', k: 'Banco' }))
   ].sort((a, b) => (a.d || '') < (b.d || '') ? 1 : -1);
   const lista = (compacto ? hist.slice(0, 6) : hist).map(h => `<div class="row"><div class="t"><b>${esc(h.k)} · ${esc(h.t || '')}</b><small>${br(h.d)} — ${esc(h.x)}</small></div></div>`).join('') || '<div class="empty">Nenhum registro ainda.</div>';
-  return `<div style="display:flex;gap:10px;align-items:center"><div class="av" style="--c:${cor(nome)}">${inic(nome)}</div><div><b>${esc(nome)}</b><br><small class="muted">${esc(p.Função || '')} · ${esc(p.Turno || '')} · ${esc(p.DSR || '')}</small></div></div>
+  return `<div style="display:flex;gap:10px;align-items:center"><div class="av" style="--c:${cor(nome)}">${inic(nome)}</div><div><b>${esc(nome)}</b><br><small class="muted">${esc(p.Função || '')} · ${esc(p.Turno || '')}${p.Horário ? ' (' + esc(p.Horário) + ')' : ''} · ${esc(p.DSR || '')}</small></div></div>
     <div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap"><span class="tag ${s.tipo}">Hoje: ${esc(s.txt)}</span><span class="tag">Banco: ${minHoras(sl)}</span><span class="tag ${ab.length ? 'wn' : ''}">Cobranças abertas: ${ab.length}</span>${prox.length ? `<span class="tag fol">Próx. folga: ${br(prox[0]['Data início'])}</span>` : ''}</div>
     <div class="hist">${lista}</div>`;
 }
@@ -652,7 +652,7 @@ function renderTime() {
   const d = hoje();
   const grupos = {}; ativos().forEach(p => { (grupos[p.Turno || 'Sem turno'] = grupos[p.Turno || 'Sem turno'] || []).push(p); });
   $('#v-time').innerHTML = `<div class="hero"><h1>Time</h1><p>${ativos().length} pessoas ativas. Toque em alguém para ver o histórico.</p></div>
-    <div class="grid g2">${Object.keys(grupos).sort().map(t => `<div class="card"><h3>Turno ${esc(t)}<span class="ct">${grupos[t].length}</span></h3><div class="list">${grupos[t].map(p => {
+    <div class="grid g2">${Object.keys(grupos).sort().map(t => `<div class="card"><h3>Turno ${esc(t)}${grupos[t][0] && grupos[t][0].Horário ? ` <small class="muted" style="font-weight:600">${esc(grupos[t][0].Horário)}</small>` : ''}<span class="ct">${grupos[t].length}</span></h3><div class="list">${grupos[t].map(p => {
       const s = situacao(p, d); const sl = saldo(p.Colaborador); const ab = cobrancas().filter(c => c.Colaborador === p.Colaborador && (c.Status || 'Aberta') === 'Aberta').length;
       return `<div class="row click" data-pessoa="${esc(p.Colaborador)}"><div class="av" style="--c:${cor(p.Colaborador)}">${inic(p.Colaborador)}</div><div class="t"><b>${esc(p.Colaborador)}</b><small>${esc(p.Função || '')} · ${esc(p.DSR || '')} · banco ${minHoras(sl)}${ab ? ` · ${ab} cobrança(s)` : ''}</small></div><span class="tag ${s.tipo}">${esc(s.txt)}</span></div>`;
     }).join('')}</div></div>`).join('') || '<div class="card empty">Nenhum colaborador. Conecte e sincronize a planilha.</div>'}</div>`;
