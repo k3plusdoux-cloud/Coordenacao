@@ -316,7 +316,7 @@ function cartaoReporte(d, id) {
   return `<div class="filters"><label>Dia do reporte<input type="date" data-repdia="${id}" value="${d}"></label></div>
     ${semEsc ? '<div class="banner" style="margin:8px 0 0">📅 Escala DSR deste dia não cadastrada: o DSR pode estar zerado.</div>' : ''}
     <div class="rep" id="rep-${id}">${esc(txt)}</div>
-    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-copiar="rep-${id}">📋 Copiar</button><a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><button class="ok" type="button">WhatsApp</button></a></div>`;
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-copiar="rep-${id}">📋 Copiar</button><button class="ok" type="button" data-wpp="rep-${id}">WhatsApp</button></div>`;
 }
 
 function resumoDia(d) {
@@ -672,6 +672,16 @@ document.addEventListener('click', e => {
   if (b.dataset.addativ) { const v = $('#novaAtiv').value.trim(); if (v) { const a = atividades(); if (!a.includes(v)) a.push(v); LS.set('coord_atividades', a); renderTime(); } }
   if (b.dataset.salvaratrib) salvarAtrib();
   if (b.dataset.diardia) { diarDia = b.dataset.diardia; renderDiar(); }
+  if (b.dataset.wpp) {
+    // celular: abre direto o app do WhatsApp. PC: copia e você cola no WhatsApp Web que já está aberto
+    const txt = document.getElementById(b.dataset.wpp).textContent;
+    const celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (celular) { location.href = 'whatsapp://send?text=' + encodeURIComponent(txt); }
+    else {
+      const fim = () => toast('Copiado! Vá no WhatsApp Web que já está aberto e cole (Ctrl+V)');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(fim, () => copiaAntiga(txt, fim)); else copiaAntiga(txt, fim);
+    }
+  }
   if (b.dataset.copiar) {
     const txt = document.getElementById(b.dataset.copiar).textContent;
     const fim = () => toast('Reporte copiado. É só colar no WhatsApp');
@@ -960,7 +970,7 @@ function blocoAtrib() {
     <div class="filters" style="margin-top:10px"><label>Nova atribuição<input id="novaAtiv" placeholder="Ex.: Recebimento"></label><button data-addativ="1">Adicionar</button></div>
     ${semAtrib ? `<div class="banner" style="margin:10px 0 0">${semAtrib} pessoa(s) sem atribuição ainda.</div>` : ''}
     <div class="sub">Mensagem pronta</div><div class="rep" id="rep-atrib">${esc(txt)}</div>
-    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-copiar="rep-atrib">📋 Copiar</button><a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><button class="ok" type="button">WhatsApp</button></a><button data-salvaratrib="1">Salvar na planilha</button></div></div>`;
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-copiar="rep-atrib">📋 Copiar</button><button class="ok" type="button" data-wpp="rep-atrib">WhatsApp</button><button data-salvaratrib="1">Salvar na planilha</button></div></div>`;
 }
 function salvarAtrib() {
   const d = hoje(); const m = mapaAtrib(d);
