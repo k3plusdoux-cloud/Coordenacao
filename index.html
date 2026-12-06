@@ -54,14 +54,14 @@ header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px
 
 /* navegação */
 nav{position:fixed;z-index:9;display:flex;gap:4px}
-nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:#c9d8f5;border-radius:14px;padding:6px 4px;font-size:11px;font-weight:600;flex:1;position:relative}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:#c9d8f5;border-radius:14px;padding:6px 2px;font-size:11px;font-weight:600;flex:1;position:relative;min-width:0}
 nav button .i{font-size:19px;line-height:1}
 nav button.on{color:#fff;background:rgba(255,255,255,.14)}
 nav button.on::after{content:"";position:absolute;bottom:2px;width:18px;height:3px;border-radius:3px;background:var(--ye)}
 nav .bd{position:absolute;top:2px;right:calc(50% - 20px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--er);color:#fff;font-size:10px;display:grid;place-items:center}
 @media (max-width:899px){
-  .ttl small{display:none}.logo{padding:5px 8px}.logo img{height:17px}header{gap:7px;padding-left:10px;padding-right:10px}
-  nav{left:8px;right:8px;bottom:calc(8px + var(--safeB));padding:6px;border-radius:22px;background:linear-gradient(170deg,rgba(11,68,163,.95),rgba(10,42,99,.97));box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .ttl small{display:none}nav button{font-size:9.5px;letter-spacing:-.01em}nav button .i{font-size:18px}.logo{padding:5px 8px}.logo img{height:17px}header{gap:7px;padding-left:10px;padding-right:10px}
+  nav{left:6px;right:6px;bottom:calc(8px + var(--safeB));padding:5px 4px;gap:0;border-radius:22px;background:linear-gradient(170deg,rgba(11,68,163,.95),rgba(10,42,99,.97));box-shadow:0 10px 30px rgba(0,0,0,.35)}
   main{padding:12px 10px calc(96px + var(--safeB))}
 }
 @media (min-width:900px){
@@ -121,6 +121,7 @@ section[hidden]{display:none!important}
 .m ul{margin:6px 0 0;padding-left:18px}.m li{margin:2px 0}
 .chips{display:flex;gap:6px;overflow:auto;padding:6px 2px;scrollbar-width:none}
 .chips button{white-space:nowrap;font-size:13px;padding:6px 12px;background:color-mix(in srgb,var(--sf) 90%,transparent)}
+.chips button.p{background:linear-gradient(135deg,var(--ac),var(--br));color:#fff}
 .composer{display:flex;gap:8px;align-items:flex-end;background:color-mix(in srgb,var(--sf) 95%,transparent);border:1px solid var(--bd);border-radius:20px;padding:6px 6px 6px 12px;box-shadow:var(--sh)}
 .composer textarea{border:0;background:transparent;padding:8px 0;max-height:140px;outline:none}
 .composer button{width:42px;height:42px;padding:0;border-radius:14px;flex:none;font-size:18px}
@@ -149,6 +150,15 @@ section[hidden]{display:none!important}
 .seg{display:inline-flex;background:var(--sf2);border:1px solid var(--bd);border-radius:999px;padding:3px;gap:2px}
 .seg button{border:0;background:none;padding:5px 12px;font-size:13px}
 .seg button.on{background:var(--sf);box-shadow:var(--sh)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:center}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr.tot td{font-weight:800;border-bottom:0}
+.tbl .n{font-weight:800;font-size:15px}
+.rep{white-space:pre-wrap;background:var(--sf2);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:340px;overflow:auto;margin:8px 0}
+.sub{font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px}
+.form{display:grid;gap:10px}
+@media (min-width:700px){.form.two{grid-template-columns:1fr 1fr}.form .full{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -167,6 +177,8 @@ section[hidden]{display:none!important}
   <button data-v="escala"><span class="i">📅</span>Escala</button>
   <button data-v="time"><span class="i">👥</span>Time</button>
   <button data-v="cobr"><span class="i">📌</span>Cobranças<span class="bd" id="bdc" hidden></span></button>
+  <button data-v="feed"><span class="i">🗣️</span>Feedback</button>
+  <button data-v="diar"><span class="i">👷</span>Diaristas</button>
 </nav>
 
 <main>
@@ -179,6 +191,7 @@ section[hidden]{display:none!important}
         <button data-q="quem está de folga hoje?">Folga hoje</button>
         <button data-q="quem está de folga amanhã?">Folga amanhã</button>
         <button data-q="cobranças">Cobranças</button>
+        <button data-q="reporte">Reporte</button>
         <button data-q="resumo">Resumo</button>
         <button data-q="ajuda">Como usar</button>
       </div>
@@ -193,6 +206,8 @@ section[hidden]{display:none!important}
   <section id="v-escala" hidden></section>
   <section id="v-time" hidden></section>
   <section id="v-cobr" hidden></section>
+  <section id="v-feed" hidden></section>
+  <section id="v-diar" hidden></section>
 </main>
 
 <div id="md" hidden><div id="mf"></div></div>
@@ -216,6 +231,9 @@ let syncing = false, syncErro = '';
 let viewAtual = 'chat';
 let escalaFiltro = { ini: null, fim: null };
 let cobrAba = 'abertas';
+let painelRepDia = null;
+let feedFiltro = '';
+let diarDia = null;
 const pend = {}; // cartões de confirmação em aberto
 
 const $ = s => document.querySelector(s);
@@ -253,6 +271,10 @@ const cobrancas = () => linhas('cobrancas', 'Cobranças');
 const alinh = () => linhas('alinhamentos', 'Alinhamentos');
 const obs = () => linhas('observacoes', 'Observações');
 const banco = () => linhas('banco', 'Banco de Horas');
+const feedbacks = () => linhas('feedbacks', 'Feedbacks');
+const diaristas = () => linhas('diaristas', 'Diaristas');
+const diaristasDia = d => diaristas().filter(x => String(x.Data).slice(0, 10) === d);
+const escalaDe = p => String(p.DSR || '').replace('Escala ', '');
 
 function escalaDia(d) { return S.escala.find(r => r.Data === d) || null; }
 function situacao(p, d) {
@@ -262,6 +284,40 @@ function situacao(p, d) {
   if (!e) return { tipo: 'sem', txt: 'Sem escala' };
   return e[p.DSR] === 'DSR' ? { tipo: 'dsr', txt: 'DSR' } : { tipo: 'trab', txt: 'Trabalho' };
 }
+// categoria do reporte de absenteísmo
+function categoria(p, d) {
+  const s = situacao(p, d);
+  if (s.tipo === 'dsr') return 'DSR';
+  if (s.tipo !== 'fol') return 'Presente';
+  const t = s.f.Tipo || '';
+  if (t === 'Férias') return 'Férias';
+  if (t === 'Licença') return 'Licença';
+  if (t === 'Atestado') return 'Atestado';
+  if (t === 'Falta injustificada') return 'Injustificado';
+  if (t === 'Falta justificada' || t === 'Outro') return 'Abono/Justificado';
+  return 'DSR'; // folga alinhada, troca de folga, folga de banco de horas
+}
+function reporteTexto(d) {
+  const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado'];
+  const g = {}; cats.forEach(c => g[c] = []);
+  ativos().forEach(p => g[categoria(p, d)].push(p.Colaborador));
+  const di = diaristasDia(d);
+  const L = [`*Controle de Absenteísmo   ${br(d)}*`, `*Inventário - SDF1*`, '',
+    `*✅Presente:* ${g.Presente.length}`, `*👷🏽‍♂️Diaristas:* ${di.length}`, `*🛄Férias:* ${g['Férias'].length}`, `*🖊️Licença:* ${g['Licença'].length}`,
+    `*⚠DSR:* ${g.DSR.length}`, `*🎣Abono/Justificado:* ${g['Abono/Justificado'].length}`, `*❌Injustificado:* ${g.Injustificado.length}`, `*🤧Atestado:* ${g.Atestado.length}`,
+    '', '', '*Presentes*', ...g.Presente];
+  if (di.length) L.push('', '*Diaristas*', ...di.map(x => `${x.Nome} - ${x['Horário'] || ''}`.trim()));
+  return L.join('\n');
+}
+function cartaoReporte(d, id) {
+  const txt = reporteTexto(d);
+  const semEsc = !escalaDia(d);
+  return `<div class="filters"><label>Dia do reporte<input type="date" data-repdia="${id}" value="${d}"></label></div>
+    ${semEsc ? '<div class="banner" style="margin:8px 0 0">📅 Escala DSR deste dia não cadastrada: o DSR pode estar zerado.</div>' : ''}
+    <div class="rep" id="rep-${id}">${esc(txt)}</div>
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-copiar="rep-${id}">📋 Copiar</button><a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><button class="ok" type="button">WhatsApp</button></a></div>`;
+}
+
 function resumoDia(d) {
   const r = { dsr: [], fol: [], trab: [], sem: [] };
   ativos().forEach(p => { const s = situacao(p, d); r[s.tipo].push({ p, s }); });
@@ -305,7 +361,7 @@ async function sincronizar(manual) {
       (r.resultados || []).forEach((x, i) => marcarMsgSalva(lote[i].clientId, x));
     }
     const st = await api('GET');
-    ['equipe', 'escala', 'folgas', 'banco', 'cobrancas', 'alinhamentos', 'observacoes'].forEach(k => { S[k] = st[k] || []; });
+    Object.keys(st).forEach(k => { if (Array.isArray(st[k])) S[k] = st[k]; }); // todas as abas, inclusive as novas
     S.planilha = st.planilha;
     ultimoSync = new Date().toISOString();
     salvarLocal();
@@ -314,7 +370,10 @@ async function sincronizar(manual) {
     syncErro = navigator.onLine ? e.message : 'Sem internet';
     salvarLocal();
     if (manual) toast('Não sincronizou: ' + syncErro);
-  } finally { syncing = false; pintarSync(); render(); }
+  } finally {
+    syncing = false; pintarSync(); render();
+    if (outbox.length && !syncErro) setTimeout(() => sincronizar(), 300); // envia o que entrou na fila durante o envio
+  }
 }
 function pintarSync() {
   const el = $('#sync'); const sp = el.querySelector('span');
@@ -349,7 +408,7 @@ function hora(ts) { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d
 
 const OPC = {
   'Observações': { Tipo: ['Elogio', 'Feedback positivo', 'Feedback de correção', 'Atraso', 'Falta', 'Advertência verbal', 'Advertência escrita', 'Suspensão', 'Entrega', 'Outro'] },
-  'Folgas': { Tipo: ['Folga alinhada', 'Troca de folga', 'Férias', 'Banco de horas', 'Atestado', 'Falta justificada', 'Falta injustificada', 'Outro'] },
+  'Folgas': { Tipo: ['Folga alinhada', 'Troca de folga', 'Férias', 'Licença', 'Banco de horas', 'Atestado', 'Falta justificada', 'Falta injustificada', 'Outro'] },
   'Banco de Horas': { Tipo: ['Crédito', 'Débito'] },
   'Cobranças': {}, 'Alinhamentos': {}
 };
@@ -406,6 +465,11 @@ function responder(texto) {
   if (r.ambiguos && r.ambiguos.length) {
     addMsg({ de: 'b', html: `Achei mais de uma pessoa para "${esc(r.ambiguos[0].termo)}": ${r.ambiguos[0].ambiguo.map(esc).join(', ')}. Escreva o primeiro e o segundo nome.` }); return;
   }
+  if (r.kind === 'diaristas') {
+    if (!r.lista.itens.length) return addMsg({ de: 'b', html: 'Parece uma lista de diaristas, mas não achei nenhum nome numerado (ex.: <i>✅1- NOME</i>).' });
+    const pid = uid(); pend[pid] = { diaristas: true, lista: r.lista, texto };
+    return addMsg({ de: 'b', pid, html: '' });
+  }
   if (r.kind === 'query') return addMsg({ de: 'b', html: respostaConsulta(r.q) });
   if (r.kind === 'needPerson') {
     const pid = uid(); pend[pid] = { ...r, texto, escolher: true };
@@ -426,11 +490,13 @@ function respostaConsulta(q) {
     <li><i>Cobrei o Carlos de entregar o setor B até segunda</i> → Cobranças</li>
     <li><i>Alinhado com Antonio: avisar atraso antes do turno</i> → Alinhamentos</li>
     <li><i>Thiago +1:30 banco de horas</i> / <i>Katherine compensou 2h</i> → Banco de horas</li></ul>
-    <b>Perguntas:</b> <i>quem está de folga amanhã?</i>, <i>escala 24/12</i>, <i>cobranças</i>, <i>resumo</i>, ou só o nome da pessoa.<br>
+    <b>Perguntas:</b> <i>quem está de folga amanhã?</i>, <i>escala 24/12</i>, <i>cobranças</i>, <i>resumo</i>, <i>reporte</i> (absenteísmo para o WhatsApp), ou só o nome da pessoa.<br>
+    <b>Diaristas:</b> cole a lista de confirmados da agência aqui no chat que eu organizo e salvo na aba Diaristas.<br>
     Antes de salvar eu mostro o que entendi para você conferir.`;
   if (q.tipo === 'escala') {
     const dias = []; let d = q.data; const fim = q.fim && q.fim > q.data ? q.fim : q.data;
     while (d <= fim && dias.length < 14) { dias.push(d); d = P.addDays(d, 1); }
+    if (dias.length === 1) return `<b>${diaSemana(dias[0])}, ${br(dias[0])}</b>${blocoFolga(dias[0], true)}`;
     return dias.map(dd => blocoDia(dd)).join('<hr style="border:0;border-top:1px dashed var(--bd);margin:8px 0">');
   }
   if (q.tipo === 'cobrancas') {
@@ -447,7 +513,29 @@ function respostaConsulta(q) {
       <br>Cobranças vencendo/vencidas: <b>${venc.length}</b>${venc.length ? '<ul>' + venc.map(c => `<li>${esc(curto(c.Colaborador))}: ${esc(c['O que foi cobrado'])}</li>`).join('') + '</ul>' : ''}`;
   }
   if (q.tipo === 'pessoa') return resumoPessoa(q.nome, true);
+  if (q.tipo === 'reporte') return `<b>Reporte do dia</b>${cartaoReporte(q.data, uid())}`;
   return 'Não entendi.';
+}
+function tabelaTurnos(r) {
+  const turnos = [...new Set(ativos().map(p => p.Turno || '—'))].sort();
+  const c = (arr, t) => arr.filter(x => (x.p.Turno || '—') === t).length;
+  const fol = [...r.dsr, ...r.fol];
+  return `<table class="tbl"><tr><th>Turno</th><th>Trabalhando</th><th>Folga</th></tr>
+    ${turnos.map(t => `<tr><td>${esc(t)}${horaTurno(t) ? ` <small class="muted">${esc(horaTurno(t))}</small>` : ''}</td><td>${c(r.trab, t)}</td><td>${c(fol, t)}</td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td class="n">${r.trab.length}</td><td class="n">${fol.length}</td></tr></table>`;
+}
+function horaTurno(t) { const p = ativos().find(x => x.Turno === t && x.Horário); return p ? p.Horário : ''; }
+function blocoFolga(d, comTrab) {
+  const r = resumoDia(d);
+  const e = escalaDia(d);
+  const escDsr = e ? ['A', 'B', 'C', 'D'].filter(x => e['Escala ' + x] === 'DSR') : [];
+  if (!e && !r.fol.length) return `<span class="tag wn">Escala DSR não cadastrada para ${br(d)}</span>`;
+  const linha = (x, tag) => `<div class="row click" data-pessoa="${esc(x.p.Colaborador)}"><div class="av" style="--c:${cor(x.p.Colaborador)}">${inic(x.p.Colaborador)}</div><div class="t"><b>${esc(x.p.Colaborador)}</b><small>Escala ${esc(escalaDe(x.p))} · ${esc(x.p.Turno || '')}</small></div><span class="tag ${tag}">${esc(x.s.txt)}</span></div>`;
+  const fol = [...r.dsr, ...r.fol].sort((a, b) => (a.p.Turno || '').localeCompare(b.p.Turno || '') || a.p.Colaborador.localeCompare(b.p.Colaborador));
+  return `${escDsr.length ? `<div style="margin-bottom:6px">DSR do dia: ${escDsr.map(x => `<span class="tag dsr">Escala ${x}</span>`).join(' ')}</div>` : ''}
+    ${tabelaTurnos(r)}
+    <div class="sub">De folga (${fol.length})</div><div class="list">${fol.map(x => linha(x, x.s.tipo)).join('') || '<div class="empty">Ninguém de folga.</div>'}</div>
+    ${comTrab ? `<div class="sub">Trabalhando (${r.trab.length})</div><div class="list">${r.trab.sort((a, b) => (a.p.Turno || '').localeCompare(b.p.Turno || '')).map(x => linha(x, 'trab')).join('')}</div>` : ''}`;
 }
 function blocoDia(d) {
   const r = resumoDia(d);
@@ -483,7 +571,7 @@ function renderMsgs(scroll) {
   }
   box.innerHTML = msgs.map(m => {
     if (m.de === 'u') return `<div class="m u">${esc(m.txt)}<small class="h">${hora(m.ts)}</small></div>`;
-    const html = m.pid && pend[m.pid] && !pend[m.pid].escolher ? cartaoRegistro(m.pid) : m.html;
+    const html = m.pid && pend[m.pid] && pend[m.pid].diaristas ? cartaoDiaristas(m.pid) : m.pid && pend[m.pid] && !pend[m.pid].escolher ? cartaoRegistro(m.pid) : m.html;
     return `<div class="m b" data-id="${m.id}">${html}${m.res ? `<div class="res">${m.res}</div>` : ''}<small class="h">${hora(m.ts)}</small></div>`;
   }).join('');
   if (scroll) box.scrollTop = box.scrollHeight;
@@ -516,6 +604,14 @@ document.addEventListener('change', e => {
     const pid = t.closest('.fields').dataset.pid; const pd = pend[pid]; if (!pd) return;
     pd.records[+t.dataset.i].data[t.dataset.k] = t.value;
   }
+  if (t.dataset.repdia) {
+    if (t.dataset.repdia === 'painel') { painelRepDia = t.value; renderPainel(); return; }
+    const box = t.closest('.m'); const id = uid();
+    const m = msgs.find(x => x.id === (box && box.dataset.id)); if (m) { m.html = `<b>Reporte do dia</b>${cartaoReporte(t.value, id)}`; LS.set('coord_msgs', msgs); renderMsgs(false); }
+    return;
+  }
+  if (t.dataset.dk && pend[t.dataset.pid]) { pend[t.dataset.pid].lista[t.dataset.dk] = t.value; if (t.dataset.dk === 'data') renderMsgs(false); return; }
+  if (t.dataset.di !== undefined && pend[t.dataset.pid]) { pend[t.dataset.pid].lista.itens[+t.dataset.di].atribuicao = t.value; return; }
   if (t.matches('.mudaTab')) {
     const pd = pend[t.dataset.pid]; if (!pd) return;
     pd.tab = t.value; pd.records = pd.records.map(r => converterTab(r, t.value, pd.texto));
@@ -548,8 +644,17 @@ document.addEventListener('click', e => {
   if (b.dataset.concluir) { const [tab, row, chave] = b.dataset.concluir.split('|'); const data = tab === 'Cobranças' ? { Status: 'Concluída', 'Concluída em': hoje() } : { Status: 'Concluído' }; atualizarLinha(tab, +row, data, chave); }
   if (b.dataset.reabrir) { atualizarLinha('Cobranças', +b.dataset.reabrir, { Status: 'Aberta', 'Concluída em': '' }, 'cobrancas'); }
   if (b.dataset.cobraba) { cobrAba = b.dataset.cobraba; render(); }
+  if (b.dataset.salvardiar) salvarDiaristas(b.dataset.salvardiar);
+  if (b.dataset.diardia) { diarDia = b.dataset.diardia; renderDiar(); }
+  if (b.dataset.copiar) {
+    const txt = document.getElementById(b.dataset.copiar).textContent;
+    const fim = () => toast('Reporte copiado. É só colar no WhatsApp');
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(fim, () => copiaAntiga(txt, fim)); else copiaAntiga(txt, fim);
+  }
 });
 document.addEventListener('click', e => { const r = e.target.closest('.row[data-pessoa]'); if (r) abrirPessoa(r.dataset.pessoa); });
+
+function copiaAntiga(txt, fim) { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); fim(); } catch (e) { toast('Não consegui copiar: selecione o texto e copie'); } t.remove(); }
 
 function enviar(texto) {
   texto = String(texto || '').trim(); if (!texto) return;
@@ -562,6 +667,8 @@ $('#ci').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey
 
 /* ================== telas ================== */
 function irPara(v) {
+  if (v === 'escala') escalaFiltro = { ini: null, fim: null }; // sempre abre no dia de hoje
+  if (v === 'diar') diarDia = null;
   viewAtual = v;
   document.querySelectorAll('main > section').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -589,6 +696,8 @@ function render() {
   if (viewAtual === 'escala') renderEscala();
   if (viewAtual === 'time') renderTime();
   if (viewAtual === 'cobr') renderCobr();
+  if (viewAtual === 'feed') renderFeed();
+  if (viewAtual === 'diar') renderDiar();
   if (viewAtual === 'chat') renderMsgs(false);
 }
 
@@ -607,12 +716,14 @@ function renderPainel() {
       <div class="kpi" style="--c:var(--ok)"><b>${r.trab.length}</b><span>Trabalhando hoje</span></div>
       <div class="kpi" style="--c:var(--ye)"><b>${r.dsr.length}</b><span>DSR hoje</span></div>
       <div class="kpi" style="--c:var(--ac)"><b>${r.fol.length}</b><span>Folgas e ausências</span></div>
+      <div class="kpi" style="--c:#7a4dd8"><b>${diaristasDia(d).length}</b><span>Diaristas hoje</span></div>
       <div class="kpi" style="--c:var(--wn)"><b>${ab.length}</b><span>Cobranças abertas</span></div>
-      <div class="kpi" style="--c:var(--er)"><b>${venc.length}</b><span>Cobranças vencidas</span></div>
+
     </div>
     <div class="grid g2">
-      <div class="card"><h3>🟡 Fora hoje<span class="ct">${r.dsr.length + r.fol.length}</span></h3><div class="list">${nomesLista([...r.dsr, ...r.fol])}</div></div>
-      <div class="card"><h3>📆 Fora amanhã · ${br(am)}<span class="ct">${ra.dsr.length + ra.fol.length}</span></h3><div class="list">${ra.sem.length && !escalaDia(am) ? '<div class="empty">Escala de amanhã não cadastrada.</div>' : nomesLista([...ra.dsr, ...ra.fol])}</div></div>
+      <div class="card"><h3>🟡 Folga hoje · ${br(d)}<span class="ct">${r.dsr.length + r.fol.length}</span></h3>${blocoFolga(d, false)}</div>
+      <div class="card"><h3>📆 Folga amanhã · ${br(am)}<span class="ct">${ra.dsr.length + ra.fol.length}</span></h3>${blocoFolga(am, false)}</div>
+      <div class="card"><h3>📋 Reporte de absenteísmo</h3>${cartaoReporte(painelRepDia || d, 'painel')}</div>
       <div class="card"><h3>🗓 Folgas e ausências · próximos 7 dias<span class="ct">${prox.length}</span></h3><div class="list">${prox.map(f => `<div class="row click" data-pessoa="${esc(f.Colaborador)}"><div class="t"><b>${esc(curto(f.Colaborador))}</b><small>${br(f['Data início'])}${f._fim !== f['Data início'] ? ' a ' + br(f._fim) : ''} · ${esc(f['Observação'] || '')}</small></div><span class="tag fol">${esc(f.Tipo || '')}</span>${f._pending ? '<span class="tag pend">na fila</span>' : ''}</div>`).join('') || '<div class="empty">Nenhuma folga alinhada nos próximos 7 dias.</div>'}</div></div>
       <div class="card"><h3>📌 Cobranças abertas<span class="ct">${ab.length}</span></h3><div class="list">${linhasCobr(ab.slice(0, 8))}</div></div>
       <div class="card"><h3>🤝 Alinhamentos abertos<span class="ct">${alab.length}</span></h3><div class="list">${alab.slice(0, 8).map(a => `<div class="row"><div class="t"><b>${esc(a.Assunto || 'Geral')} · ${esc(curto(a['Com quem'] || ''))}</b><small>${br(a.Data)}${a.Prazo ? ' · prazo ' + br(a.Prazo) : ''} — ${esc(a['O que ficou combinado'] || '')}</small></div>${a._row ? `<button data-concluir="Alinhamentos|${a._row}|alinhamentos">Concluir</button>` : '<span class="tag pend">na fila</span>'}</div>`).join('') || '<div class="empty">Nenhum alinhamento em aberto.</div>'}</div></div>
@@ -635,14 +746,15 @@ function renderEscala() {
       <button onclick="escalaFiltro={ini:null,fim:null};renderEscala()">Próximas 2 semanas</button></div>
       ${folPer.length ? `<div style="margin-top:10px" class="banner" ><b>Atenção:</b>&nbsp;${folPer.length} folga(s)/ausência(s) alinhada(s) no período: ${folPer.map(f => `${esc(curto(f.Colaborador))} (${br(f['Data início'])}${f._fim !== f['Data início'] ? '–' + br(f._fim) : ''})`).join(', ')}</div>` : ''}
     </div>
+    <div class="card"><h3>📅 Hoje · ${diaSemana(hoje())}, ${br(hoje())}</h3>${blocoFolga(hoje(), true)}</div>
     <div class="days">${dias.map(dd => {
       const r = resumoDia(dd); const semEsc = !escalaDia(dd);
       return `<div class="day ${dd === hoje() ? 'today' : ''}"><div class="d"><small>${diaSemana(dd).slice(0, 3)}</small><b>${br(dd).slice(0, 5)}</b><small>${semEsc ? '—' : r.trab.length + ' trab.'}</small></div>
       <div class="w">${semEsc ? '<span class="tag wn">Escala DSR não cadastrada</span>' : ''}
-        ${r.dsr.map(x => `<span class="tag dsr">DSR · ${esc(curto(x.p.Colaborador))}</span>`).join('')}
+        ${r.dsr.map(x => `<span class="tag dsr">DSR · ${esc(curto(x.p.Colaborador))} (${esc(escalaDe(x.p))})</span>`).join('')}
         ${r.fol.map(x => `<span class="tag fol">${esc(x.s.txt)} · ${esc(curto(x.p.Colaborador))}</span>`).join('')}
         ${!semEsc && !r.dsr.length && !r.fol.length ? '<span class="tag trab">Time completo</span>' : ''}
-        <span class="cnt">${['T1', 'T2', 'T3'].map(t => { const n = r.trab.filter(x => x.p.Turno === t).length; const tot = ativos().filter(p => p.Turno === t).length; return tot ? `${t}: ${n}/${tot}` : ''; }).filter(Boolean).join(' · ')}</span></div></div>`;
+        <span class="cnt">${['T1', 'T2', 'T3'].map(t => { const n = r.trab.filter(x => x.p.Turno === t).length; const f = [...r.dsr, ...r.fol].filter(x => x.p.Turno === t).length; return n + f ? `${t}: ${n} trab. / ${f} folga` : ''; }).filter(Boolean).join(' · ')} · <b>Total: ${r.trab.length} trab. / ${r.dsr.length + r.fol.length} folga</b></span></div></div>`;
     }).join('')}</div>`;
   $('#ei').onchange = e => { escalaFiltro.ini = e.target.value; if (escalaFiltro.fim && escalaFiltro.fim < escalaFiltro.ini) escalaFiltro.fim = null; renderEscala(); };
   $('#ef').onchange = e => { escalaFiltro.fim = e.target.value; escalaFiltro.ini = escalaFiltro.ini || hoje(); renderEscala(); };
@@ -666,6 +778,68 @@ function renderCobr() {
     <div class="card"><div class="seg"><button class="${cobrAba === 'abertas' ? 'on' : ''}" data-cobraba="abertas">Abertas</button><button class="${cobrAba === 'fechadas' ? 'on' : ''}" data-cobraba="fechadas">Concluídas</button></div>
     <div class="list" style="margin-top:10px">${linhasCobr(lista)}</div>
     <p class="muted" style="font-size:13px;margin:10px 2px 0">Para cobrar alguém, escreva no chat: <i>cobrei o Carlos de entregar o setor B até segunda</i>.</p></div>`;
+}
+
+function renderFeed() {
+  const lista = feedbacks().filter(f => !feedFiltro || f.Colaborador === feedFiltro).sort((a, b) => (a.Data || '') < (b.Data || '') ? 1 : -1);
+  const opts = nomes().map(n => `<option ${n === feedFiltro ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('#v-feed').innerHTML = `<div class="hero"><h1>Feedback</h1><p>Registre o que o colaborador trouxe para você e o seu retorno.</p></div>
+    <div class="card"><h3>➕ Novo feedback</h3><form class="form two" id="ff">
+      <label>Colaborador<select id="fc" required><option value="">Selecione…</option>${nomes().map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <label>Data<input type="date" id="fd" value="${hoje()}"></label>
+      <label class="full">Assunto<input id="fa" placeholder="Ex.: troca de DSR, relacionamento, equipamento…"></label>
+      <label class="full">O que ele falou<textarea id="ft" rows="3" placeholder="Escreva com as palavras dele"></textarea></label>
+      <label class="full">Meu retorno (opcional)<textarea id="fr" rows="2"></textarea></label>
+      <label class="full">Próximo passo (opcional)<input id="fp"></label>
+      <div class="full" style="display:flex;justify-content:flex-end"><button class="p" type="submit">Salvar feedback</button></div>
+    </form></div>
+    <div class="card"><h3>🗂 Histórico<span class="ct">${lista.length}</span></h3>
+      <label style="margin-bottom:8px">Filtrar por colaborador<select id="ffil"><option value="">Todos</option>${opts}</select></label>
+      <div class="list">${lista.map(f => `<div class="row"><div class="av" style="--c:${cor(f.Colaborador)}">${inic(f.Colaborador)}</div><div class="t"><b>${esc(curto(f.Colaborador))}${f.Assunto ? ' · ' + esc(f.Assunto) : ''}</b><small>${br(f.Data)} — ${esc(f['O que ele falou'] || '')}${f['Meu retorno'] ? `<br>↳ Retorno: ${esc(f['Meu retorno'])}` : ''}${f['Próximo passo'] ? `<br>➜ ${esc(f['Próximo passo'])}` : ''}</small></div>${f._pending ? '<span class="tag pend">na fila</span>' : ''}</div>`).join('') || '<div class="empty">Nenhum feedback registrado.</div>'}</div></div>`;
+  $('#ffil').onchange = e => { feedFiltro = e.target.value; renderFeed(); };
+  $('#ff').onsubmit = e => {
+    e.preventDefault();
+    const c = $('#fc').value, t = $('#ft').value.trim();
+    if (!c) return toast('Selecione o colaborador');
+    if (!t) return toast('Escreva o que ele falou');
+    enfileirar('Feedbacks', { Data: $('#fd').value || hoje(), Colaborador: c, Assunto: $('#fa').value.trim(), 'O que ele falou': t, 'Meu retorno': $('#fr').value.trim(), 'Próximo passo': $('#fp').value.trim() });
+    toast('Feedback salvo');
+  };
+}
+
+const mascCpf = c => { const d = String(c || '').replace(/\D/g, ''); return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : (c ? '***' : ''); };
+function renderDiar() {
+  const d = diarDia || hoje();
+  const lista = diaristasDia(d);
+  const porHor = {}; lista.forEach(x => { (porHor[x['Horário'] || 'Sem horário'] = porHor[x['Horário'] || 'Sem horário'] || []).push(x); });
+  const dias = [...new Set(diaristas().map(x => String(x.Data).slice(0, 10)))].filter(Boolean).sort().reverse().slice(0, 12);
+  $('#v-diar').innerHTML = `<div class="hero"><h1>Diaristas</h1><p>Cole no chat a lista de confirmados da agência: eu separo nome, CPF, horário e atribuição e salvo na aba Diaristas.</p></div>
+    <div class="card"><div class="filters"><label>Dia<input type="date" id="dd" value="${d}"></label><button onclick="irPara('chat');$('#ci').focus()">Colar lista no chat</button></div>
+      ${dias.length ? `<div class="chips" style="margin-top:6px">${dias.map(x => `<button data-diardia="${x}" class="${x === d ? 'p' : ''}">${br(x).slice(0, 5)} (${diaristasDia(x).length})</button>`).join('')}</div>` : ''}</div>
+    <div class="card"><h3>👷 ${br(d)}<span class="ct">${lista.length} diarista(s)</span></h3>
+      ${Object.keys(porHor).sort().map(h => `<div class="sub">${esc(h)} · ${porHor[h].length}</div><div class="list">${porHor[h].map(x => `<div class="row"><div class="t"><b>${esc(x.Nome)}</b><small>CPF ${esc(mascCpf(x.CPF))}${x.EXT ? ' · EXT ' + esc(x.EXT) : ''}${x['Atribuição'] ? ' · ' + esc(x['Atribuição']) : ''}${x.Local ? ' · ' + esc(x.Local) : ''}</small></div>${x._pending ? '<span class="tag pend">na fila</span>' : ''}</div>`).join('')}</div>`).join('') || '<div class="empty">Nenhum diarista neste dia.</div>'}
+    </div>`;
+  $('#dd').onchange = e => { diarDia = e.target.value; renderDiar(); };
+}
+
+// cartão de confirmação da lista de diaristas colada no chat
+function cartaoDiaristas(pid) {
+  const pd = pend[pid]; const L = pd.lista;
+  const ja = new Set(diaristas().filter(x => String(x.Data).slice(0, 10) === L.data).map(x => String(x.CPF).replace(/\D/g, '')));
+  return `<div class="dest">Diaristas · ${L.itens.length} confirmado(s)</div>
+    <div class="fields" style="grid-template-columns:1fr 1fr"><label>Data<input type="date" data-dk="data" data-pid="${pid}" value="${L.data}"></label><label>Local<input data-dk="local" data-pid="${pid}" value="${esc(L.local)}"></label></div>
+    <div class="list" style="margin-top:8px">${L.itens.map((x, i) => { const dup = ja.has(String(x.cpf).replace(/\D/g, '')); return `<div class="row" style="${dup ? 'opacity:.55' : ''}"><div class="t"><b>${i + 1}. ${esc(x.nome)}</b><small>CPF ${esc(mascCpf(x.cpf))} · ${esc(x.horario || 'sem horário')}${dup ? ' · <b>já cadastrado neste dia</b>' : ''}</small></div><input style="max-width:140px" placeholder="Atribuição" data-di="${i}" data-pid="${pid}" value="${esc(x.atribuicao)}"></div>`; }).join('')}</div>
+    <div class="acts"><button class="p" data-salvardiar="${pid}">Salvar na aba Diaristas</button><button class="g" data-cancelar="${pid}">Cancelar</button></div>
+    <small class="muted">E-mail e data de nascimento não são guardados. O EXT fica em branco até ligarmos a planilha de origem.</small>`;
+}
+function salvarDiaristas(pid) {
+  const pd = pend[pid]; if (!pd) return; const L = pd.lista;
+  const ja = new Set(diaristas().filter(x => String(x.Data).slice(0, 10) === L.data).map(x => String(x.CPF).replace(/\D/g, '')));
+  const novos = L.itens.filter(x => !ja.has(String(x.cpf).replace(/\D/g, '')));
+  const cids = novos.map(x => enfileirar('Diaristas', { Data: L.data, Nome: x.nome, EXT: '', CPF: x.cpf, 'Atribuição': x.atribuicao, 'Horário': x.horario, Local: L.local }));
+  const m = msgs.find(x => x.pid === pid);
+  if (m) { m.pid = null; m.cids = cids; m.html = `<b>Diaristas · ${br(L.data)}</b><br>${novos.length} salvo(s)${L.itens.length - novos.length ? `, ${L.itens.length - novos.length} já estavam cadastrados` : ''}.`; m.res = cids.length ? '⏳ Enviando para a planilha…' : ''; }
+  delete pend[pid]; LS.set('coord_msgs', msgs); renderMsgs(false);
 }
 
 function abrirPessoa(nome) {
@@ -709,7 +883,7 @@ function trocarTema() { const n = document.documentElement.dataset.theme === 'da
     setTimeout(() => toast('App conectado à planilha'), 300);
   }
   const v = location.hash.slice(1);
-  irPara(['chat', 'painel', 'escala', 'time', 'cobr'].includes(v) ? v : 'chat');
+  irPara(['chat', 'painel', 'escala', 'time', 'cobr', 'feed', 'diar'].includes(v) ? v : 'chat');
   pintarSync();
   sincronizar();
   setInterval(() => { if (document.visibilityState === 'visible') sincronizar(); }, 60000);

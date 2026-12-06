@@ -156,6 +156,7 @@
     const hoje = ctx.hoje;
     const idx = ctx._idx || buildIndex(ctx.nomes || []);
     const t = norm(text).trim();
+    if (ehListaDiaristas(text)) return { kind: 'diaristas', texto: text, lista: parseDiaristas(text, hoje) };
     const achados = findPeople(text, idx);
     const pessoas = achados.pessoas;
     const datas = findDates(text, hoje);
@@ -164,6 +165,7 @@
     /* consultas */
     if (/^(ajuda|help|\?|comandos)$/.test(t)) return { ...res, kind: 'query', q: { tipo: 'ajuda' } };
     if (/^(resumo|painel|bom dia|status)\b/.test(t)) return { ...res, kind: 'query', q: { tipo: 'resumo' } };
+    if (/^(reporte|relatorio|absenteismo|controle de absenteismo)\b/.test(t)) return { ...res, kind: 'query', q: { tipo: 'reporte', data: datas[0] || hoje } };
     if (/^(cobrancas|pendencias|pendentes|cobrancas abertas)\b/.test(t)) return { ...res, kind: 'query', q: { tipo: 'cobrancas' } };
     if (/^quem\b|de folga\?|\bescala (de |do |da )?(hoje|amanha|dia|\d)|^escala\b|^folgas?\b.*\?$/.test(t)) {
       return { ...res, kind: 'query', q: { tipo: 'escala', data: datas[0] || hoje, fim: datas[1] || null } };
@@ -183,7 +185,7 @@
       base = { 'Data': datas[0] || hoje, 'Tipo': debito ? 'Débito' : 'Crédito', 'Horas (h:mm)': h ? h.valor : '', 'Motivo': textoLimpo, 'Aprovado por': 'Álex' };
     } else if (!disciplinar && has(t, /folga|troca|ferias|atestado|faltou|falta(?! de )\b|faltar|ausente|ausencia|licenca|afastad/)) {
       tab = 'Folgas';
-      const tipo = has(t, /troca/) ? 'Troca de folga' : has(t, /ferias/) ? 'Férias' : has(t, /atestado|licenca|afastad/) ? 'Atestado'
+      const tipo = has(t, /troca/) ? 'Troca de folga' : has(t, /ferias/) ? 'Férias' : has(t, /licenca|afastad/) ? 'Licença' : has(t, /atestado/) ? 'Atestado'
         : has(t, /falt|ausen/) ? (has(t, /justific|avisou|abonad/) && !has(t, /injustific|sem avisar|nao avisou/) ? 'Falta justificada' : 'Falta injustificada') : 'Folga alinhada';
       base = { 'Data início': datas[0] || hoje, 'Data fim': datas[1] && datas[1] > (datas[0] || hoje) ? datas[1] : '', 'Tipo': tipo, 'Aprovado por': 'Álex', 'Observação': textoLimpo };
     } else if (!disciplinar && has(t, /cobr|prazo|\bate (o )?(dia|amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|\d)|tem que|precisa|pendente|entregar/)) {
@@ -210,6 +212,43 @@
     return { ...res, kind: 'records', tab, records };
   }
 
+  /* ---------- lista de diaristas (texto do WhatsApp da agência) ---------- */
+  const MIN = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+  const titulo = s => String(s).trim().toLowerCase().split(/\s+/).map((w, i) => i > 0 && MIN.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  function ehListaDiaristas(text) {
+    const t = norm(text);
+    return /lista de confirmados/.test(t) || (t.match(/cpf\s*:/g) || []).length >= 1 && /horario\s*:/.test(t);
+  }
+  function parseDiaristas(text, hoje) {
+    const linhas = String(text).split(/\r?\n/);
+    let data = '', local = '', cliente = '', horario = '', atrib = '';
+    const itens = [];
+    let atual = null;
+    for (const bruta of linhas) {
+      const l = bruta.trim(); if (!l) continue;
+      const n = norm(l);
+      let m;
+      if ((m = n.match(/^data\s*:\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))) { let y = +m[3]; if (y < 100) y += 2000; data = iso(new Date(y, +m[2] - 1, +m[1])); continue; }
+      if ((m = l.match(/^local\s*:\s*(.+)$/i))) { local = titulo(m[1]).replace(/\bKn\b/, 'KN'); continue; }
+      if ((m = l.match(/^cliente\s*:\s*(.+)$/i))) { cliente = m[1].trim(); continue; }
+      if ((m = n.match(/^horario\s*:\s*(\d{1,2})[:h](\d{2})\s*(?:-|a|as|ate)\s*(\d{1,2})[:h](\d{2})\s*(?:\/\s*(.+))?$/))) {
+        horario = `${pad(+m[1])}:${m[2]} às ${pad(+m[3])}:${m[4]}`;
+        const orig = l.split('/').slice(1).join('/').trim();
+        atrib = orig ? titulo(orig) : '';
+        continue;
+      }
+      if ((m = l.match(/^(?:✅|☑️|✔️|\*)?\s*\d{1,3}\s*[-–.)]\s*(.+)$/u)) && !/cpf|e-?mail|nascimento/i.test(l)) {
+        atual = { nome: titulo(m[1].replace(/[*✅]/g, '')), cpf: '', horario, atribuicao: atrib };
+        itens.push(atual); continue;
+      }
+      if ((m = l.match(/cpf\s*:\s*([\d.\-\s]+)/i)) && atual) {
+        const dig = m[1].replace(/\D/g, '');
+        atual.cpf = dig.length === 11 ? `${dig.slice(0, 3)}.${dig.slice(3, 6)}.${dig.slice(6, 9)}-${dig.slice(9)}` : m[1].trim();
+      }
+    }
+    return { data: data || hoje, local, cliente, itens };
+  }
+
   function completarComPessoa(parsed, nome) {
     const r = parsed.porPessoa === false
       ? { tab: parsed.tab, data: { ...parsed.base, 'Com quem': nome, 'Responsável': nome } }
@@ -217,6 +256,6 @@
     return { ...parsed, kind: 'records', pessoas: [nome], records: [r] };
   }
 
-  const api = { parse, buildIndex, findPeople, findDates, findHours, completarComPessoa, norm, br, iso, fromIso, addDays };
+  const api = { parse, parseDiaristas, ehListaDiaristas, titulo, buildIndex, findPeople, findDates, findHours, completarComPessoa, norm, br, iso, fromIso, addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CoordParser = api;
 })(typeof self !== 'undefined' ? self : this);
