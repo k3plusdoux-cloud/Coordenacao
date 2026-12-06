@@ -208,10 +208,13 @@
       const h = findHours(text);
       const debito = h && h.sinal === '-' || has(t, /compens|debito|saiu (mais )?cedo|folgou|descont/);
       base = { 'Data': datas[0] || hoje, 'Tipo': debito ? 'Débito' : 'Crédito', 'Horas (h:mm)': h ? h.valor : '', 'Motivo': textoLimpo, 'Aprovado por': 'Álex' };
-    } else if (!disciplinar && has(t, /folga|troca|ferias|atestado|faltou|falta(?! de )\b|faltar|ausente|ausencia|licenca|afastad/)) {
+    } else if (!disciplinar && has(t, /\b(veio hoje|veio trabalhar|veio sim|compareceu|esta presente|estava presente|presente hoje|trabalhou hoje|veio)[.!]?$|\bpresentes?[.!]?$|^presentes?\b/) && !has(t, /\bnao (veio|compareceu|trabalhou|esta)|falt|ausen|atras|atestado|folga|ferias/)) {
+      tab = 'Ajustes Presença';
+      base = { 'Data': datas[0] && datas[0] <= hoje ? datas[0] : hoje, 'Código': 'P', 'Motivo': textoLimpo || 'Presente', 'Origem': 'Chat' };
+    } else if (!disciplinar && has(t, /folga|troca|ferias|atestado|faltou|falta(?! de )\b|faltar|ausente|ausencia|licenca|afastad|\binss\b|viagem|nao veio|nao compareceu/)) {
       tab = 'Folgas';
-      const tipo = has(t, /troca/) ? 'Troca de folga' : has(t, /ferias/) ? 'Férias' : has(t, /licenca|afastad/) ? 'Licença' : has(t, /atestado/) ? 'Atestado'
-        : has(t, /falt|ausen/) ? (has(t, /justific|avisou|abonad/) && !has(t, /injustific|sem avisar|nao avisou/) ? 'Falta justificada' : 'Falta injustificada') : 'Folga alinhada';
+      const tipo = has(t, /troca/) ? 'Troca de folga' : has(t, /ferias/) ? 'Férias' : has(t, /\binss\b/) ? 'INSS' : has(t, /viagem/) ? 'Viagem a trabalho' : has(t, /licenca|afastad/) ? 'Licença' : has(t, /atestado/) ? 'Atestado'
+        : has(t, /falt|ausen|nao veio|nao compareceu/) ? (has(t, /justific|avisou|abonad/) && !has(t, /injustific|sem avisar|nao avisou/) ? 'Falta justificada' : 'Falta injustificada') : 'Folga alinhada';
       base = { 'Data início': datas[0] || hoje, 'Data fim': datas[1] && datas[1] > (datas[0] || hoje) ? datas[1] : '', 'Tipo': tipo, 'Aprovado por': 'Álex', 'Observação': textoLimpo };
     } else if (!disciplinar && has(t, /cobr|prazo|\bate (o )?(dia|amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|\d)|tem que|precisa|pendente|entregar/)) {
       tab = 'Cobranças';

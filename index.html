@@ -157,6 +157,28 @@ section[hidden]{display:none!important}
 .tbl .n{font-weight:800;font-size:15px}
 .rep{white-space:pre-wrap;background:var(--sf2);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:340px;overflow:auto;margin:8px 0}
 .sub{font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px}
+/* presença */
+.pgrid{overflow:auto;border:1px solid var(--bd);border-radius:12px;max-height:70vh}
+.pgrid table{border-collapse:separate;border-spacing:0;font-size:12px}
+.pgrid th,.pgrid td{padding:0;text-align:center;border-bottom:1px solid var(--bd);border-right:1px solid var(--bd);background:var(--sf);min-width:30px;height:30px}
+.pgrid thead th{position:sticky;top:0;z-index:2;background:var(--nv1);color:#fff;font-size:10.5px;line-height:1.1;padding:3px 2px}
+.pgrid thead th.hj{background:var(--ye);color:var(--nv1)}
+.pgrid .nm{position:sticky;left:0;z-index:1;text-align:left;padding:0 8px;min-width:118px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.pgrid thead .nm{z-index:3}
+.pgrid tr.ja .nm{background:#fffbc2;color:#5a4500}
+.pgrid td.c{cursor:pointer;font-weight:800}
+.pgrid td.fut{opacity:.45}
+.pgrid td.aj{box-shadow:inset 0 0 0 2px var(--ye)}
+.pgrid td.tt{font-weight:800;background:var(--sf2)}
+.cd{display:inline-grid;place-items:center;min-width:26px;height:22px;border-radius:6px;font-weight:800;font-size:11px}
+.cd-P{background:#0a3d91;color:#fff}.cd-F{background:#cacfd6;color:#334}.cd-A{background:#c2410c;color:#fff}.cd-I{background:#d92626;color:#fff}
+.cd-X{background:#0ea5e9;color:#fff}.cd-G{background:#b8870a;color:#fff}.cd-LC{background:#f9a8d4;color:#831843}.cd-V{background:#a5b4fc;color:#312e81}
+.cd-AF{background:#5eead4;color:#134e4a}.cd-D{background:#000;color:#fff}
+.legenda{display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px;color:var(--mu);font-weight:600}
+.legenda>span{display:inline-flex;align-items:center;gap:4px}
+.codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}
+.codes button{display:flex;align-items:center;gap:8px;border-radius:12px;padding:8px 10px;text-align:left;font-size:13px}
+.codes button.on{border-color:var(--ac);box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 40%,transparent)}
 .form{display:grid;gap:10px}
 @media (min-width:700px){.form.two{grid-template-columns:1fr 1fr}.form .full{grid-column:1/-1}}
 </style>
@@ -174,7 +196,7 @@ section[hidden]{display:none!important}
 <nav id="nav">
   <button data-v="chat" class="on"><span class="i">💬</span>Chat</button>
   <button data-v="painel"><span class="i">📊</span>Painel</button>
-  <button data-v="escala"><span class="i">📅</span>Escala</button>
+  <button data-v="escala"><span class="i">✅</span>Presença</button>
   <button data-v="time"><span class="i">👥</span>Time</button>
   <button data-v="cobr"><span class="i">📌</span>Cobranças<span class="bd" id="bdc" hidden></span></button>
   <button data-v="feed"><span class="i">🗣️</span>Feedback</button>
@@ -278,38 +300,70 @@ const diaristasDia = d => diaristas().filter(x => String(x.Data).slice(0, 10) ==
 const escalaDe = p => String(p.DSR || '').replace('Escala ', '');
 
 function escalaDia(d) { return S.escala.find(r => r.Data === d) || null; }
-function situacao(p, d) {
+
+/* ---------- presença (mesma regra da aba Presença da planilha) ----------
+   Desligado → D; ajuste manual (aba Ajustes Presença, o último do dia vale) → código;
+   folga/ausência lançada → código do tipo; DSR na escala → F; trabalho na escala → P. */
+const CODIGOS = {
+  P: 'Presença', F: 'Folga / DSR', A: 'Atestado', I: 'Falta injustificada', G: 'Abono / justificado',
+  X: 'Férias', LC: 'Licença', V: 'Viagem a trabalho', AF: 'Afastado INSS', D: 'Desligado'
+};
+const TIPO_CODIGO = { 'Férias': 'X', 'Atestado': 'A', 'Falta injustificada': 'I', 'Falta justificada': 'G', 'Outro': 'G', 'Licença': 'LC', 'INSS': 'AF', 'Viagem a trabalho': 'V' };
+const ajustes = () => linhas('ajustes_presenca', 'Ajustes Presença');
+const ehJA = p => String(p.Função || '').trim().toUpperCase() === 'JA';
+function ajusteDia(p, d) {
+  const a = ajustes().filter(x => x.Colaborador === p.Colaborador && String(x.Data).slice(0, 10) === d);
+  return a.length ? a[a.length - 1] : null;
+}
+function codigoPresenca(p, d) {
+  if ((p.Status || 'Ativo') === 'Desligado') return { cod: 'D', fonte: 'status' };
+  const a = ajusteDia(p, d);
+  if (a && a['Código']) return { cod: String(a['Código']).trim().toUpperCase(), fonte: 'ajuste', a };
   const f = folgas().find(x => x.Colaborador === p.Colaborador && x['Data início'] <= d && x._fim >= d);
-  if (f) return { tipo: 'fol', txt: f.Tipo || 'Folga', f };
+  if (f) return { cod: TIPO_CODIGO[f.Tipo] || 'F', fonte: 'folga', f };
   const e = escalaDia(d);
-  if (!e) return { tipo: 'sem', txt: 'Sem escala' };
-  return e[p.DSR] === 'DSR' ? { tipo: 'dsr', txt: 'DSR' } : { tipo: 'trab', txt: 'Trabalho' };
+  if (!e || !e[p.DSR]) return { cod: '', fonte: 'sem' };
+  return { cod: e[p.DSR] === 'DSR' ? 'F' : 'P', fonte: 'escala' };
 }
-// categoria do reporte de absenteísmo
+function situacao(p, d) {
+  const c = codigoPresenca(p, d);
+  if (c.fonte === 'sem') return { tipo: 'sem', txt: 'Sem escala' };
+  if (c.cod === 'P') return { tipo: 'trab', txt: c.fonte === 'ajuste' ? 'Presente' : 'Trabalho' };
+  if (c.cod === 'F' && c.fonte === 'escala') return { tipo: 'dsr', txt: 'DSR' };
+  const txt = c.fonte === 'folga' ? (c.f.Tipo || 'Folga') : c.cod === 'F' ? 'Folga' : CODIGOS[c.cod] || c.cod;
+  return { tipo: 'fol', txt, f: c.f, cod: c.cod };
+}
+// categoria do reporte de absenteísmo (a partir do código de presença)
+const CAT_CODIGO = { P: 'Presente', F: 'DSR', X: 'Férias', LC: 'Licença', G: 'Abono/Justificado', I: 'Injustificado', A: 'Atestado', V: 'Viagem a trabalho', AF: 'Afastado INSS' };
 function categoria(p, d) {
-  const s = situacao(p, d);
-  if (s.tipo === 'dsr') return 'DSR';
-  if (s.tipo !== 'fol') return 'Presente';
-  const t = s.f.Tipo || '';
-  if (t === 'Férias') return 'Férias';
-  if (t === 'Licença') return 'Licença';
-  if (t === 'Atestado') return 'Atestado';
-  if (t === 'Falta injustificada') return 'Injustificado';
-  if (t === 'Falta justificada' || t === 'Outro') return 'Abono/Justificado';
-  return 'DSR'; // folga alinhada, troca de folga, folga de banco de horas
+  const c = codigoPresenca(p, d);
+  if (!c.cod) return 'Presente'; // sem escala cadastrada: conta como presente (o cartão avisa)
+  return CAT_CODIGO[c.cod] || null; // D (desligado) não entra
 }
+const noReporte = () => ativos().filter(p => !ehJA(p)); // jovens aprendizes ficam fora do reporte
 function reporteTexto(d) {
-  const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado'];
+  const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado', 'Viagem a trabalho', 'Afastado INSS'];
   const g = {}; cats.forEach(c => g[c] = []);
-  ativos().forEach(p => g[categoria(p, d)].push(p.Colaborador));
+  noReporte().forEach(p => { const c = categoria(p, d); if (c) g[c].push(p.Colaborador); });
   const di = diaristasDia(d);
   const L = [`*Controle de Absenteísmo   ${br(d)}*`, `*Inventário - SDF1*`, '',
     `*✅Presente:* ${g.Presente.length}`, `*👷🏽‍♂️Diaristas:* ${di.length}`, `*🛄Férias:* ${g['Férias'].length}`, `*🖊️Licença:* ${g['Licença'].length}`,
-    `*⚠DSR:* ${g.DSR.length}`, `*🎣Abono/Justificado:* ${g['Abono/Justificado'].length}`, `*❌Injustificado:* ${g.Injustificado.length}`, `*🤧Atestado:* ${g.Atestado.length}`,
-    '', '', '*Presentes*', ...g.Presente];
+    `*⚠DSR:* ${g.DSR.length}`, `*🎣Abono/Justificado:* ${g['Abono/Justificado'].length}`, `*❌Injustificado:* ${g.Injustificado.length}`, `*🤧Atestado:* ${g.Atestado.length}`];
+  if (g['Viagem a trabalho'].length) L.push(`*✈️Viagem a trabalho:* ${g['Viagem a trabalho'].length}`);
+  if (g['Afastado INSS'].length) L.push(`*🏥Afastado INSS:* ${g['Afastado INSS'].length}`);
   if (di.length) L.push('', '*Diaristas*', ...di.map(x => `${x.Nome} - ${x['Horário'] || ''}`.trim()));
+  cats.filter(c => c !== 'Presente' && g[c].length).forEach(c => L.push('', `*${c}*`, ...g[c]));
+  L.push('', '*Presentes*', ...g.Presente);
   return L.join('\n');
 }
+// números do dia no padrão da planilha (só quem entra no reporte)
+function numerosDia(d) {
+  const n = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0 };
+  noReporte().forEach(p => { const c = codigoPresenca(p, d).cod; if (c in n) n[c]++; });
+  const base = n.P + n.A + n.I + n.G + n.V;
+  return { ...n, abs: base ? (n.A + n.I) / base : 0, ausentes: n.F + n.A + n.I + n.G + n.X + n.LC + n.AF };
+}
+const pct = x => (x * 100).toFixed(1).replace('.', ',') + '%';
 function cartaoReporte(d, id) {
   const txt = reporteTexto(d);
   const semEsc = !escalaDia(d);
@@ -409,7 +463,8 @@ function hora(ts) { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d
 
 const OPC = {
   'Observações': { Tipo: ['Elogio', 'Feedback positivo', 'Feedback de correção', 'Atraso', 'Falta', 'Advertência verbal', 'Advertência escrita', 'Suspensão', 'Entrega', 'Outro'] },
-  'Folgas': { Tipo: ['Folga alinhada', 'Troca de folga', 'Férias', 'Licença', 'Banco de horas', 'Atestado', 'Falta justificada', 'Falta injustificada', 'Outro'] },
+  'Folgas': { Tipo: ['Folga alinhada', 'Troca de folga', 'Férias', 'Licença', 'INSS', 'Viagem a trabalho', 'Banco de horas', 'Atestado', 'Falta justificada', 'Falta injustificada', 'Outro'] },
+  'Ajustes Presença': { 'Código': ['P', 'F', 'A', 'I', 'G', 'X', 'LC', 'V', 'AF'] },
   'Banco de Horas': { Tipo: ['Crédito', 'Débito'] },
   'Cobranças': {}, 'Alinhamentos': {}
 };
@@ -418,9 +473,10 @@ const CAMPOS = {
   'Folgas': [['Colaborador', 'pessoa'], ['Tipo', 'sel'], ['Data início', 'date'], ['Data fim', 'date'], ['Observação', 'txt', 1]],
   'Banco de Horas': [['Colaborador', 'pessoa'], ['Tipo', 'sel'], ['Horas (h:mm)', 'hora'], ['Data', 'date'], ['Motivo', 'txt', 1]],
   'Cobranças': [['Colaborador', 'pessoa'], ['Prazo', 'date'], ['O que foi cobrado', 'txt', 1]],
-  'Alinhamentos': [['Com quem', 'txt'], ['Prazo', 'date'], ['Assunto', 'txt'], ['O que ficou combinado', 'txt', 1]]
+  'Alinhamentos': [['Com quem', 'txt'], ['Prazo', 'date'], ['Assunto', 'txt'], ['O que ficou combinado', 'txt', 1]],
+  'Ajustes Presença': [['Colaborador', 'pessoa'], ['Código', 'sel'], ['Data', 'date'], ['Motivo', 'txt', 1]]
 };
-const ROTULO = { 'Observações': 'Observação', 'Folgas': 'Folga / ausência', 'Banco de Horas': 'Banco de horas', 'Cobranças': 'Cobrança', 'Alinhamentos': 'Alinhamento' };
+const ROTULO = { 'Observações': 'Observação', 'Folgas': 'Folga / ausência', 'Banco de Horas': 'Banco de horas', 'Cobranças': 'Cobrança', 'Alinhamentos': 'Alinhamento', 'Ajustes Presença': 'Presença (ajuste)' };
 
 function cartaoRegistro(pid) {
   const pd = pend[pid]; if (!pd) return '';
@@ -428,7 +484,7 @@ function cartaoRegistro(pid) {
     const campos = CAMPOS[r.tab].map(([k, tipo, full]) => {
       const v = r.data[k] ?? '';
       let inp;
-      if (tipo === 'sel') inp = `<select data-k="${esc(k)}" data-i="${i}">${OPC[r.tab].Tipo.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      if (tipo === 'sel') inp = `<select data-k="${esc(k)}" data-i="${i}">${OPC[r.tab][k].map(o => `<option ${o === v ? 'selected' : ''} value="${esc(o)}">${esc(k === 'Código' ? o + ' · ' + CODIGOS[o] : o)}</option>`).join('')}</select>`;
       else if (tipo === 'pessoa') inp = `<select data-k="${esc(k)}" data-i="${i}">${nomes().map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       else if (tipo === 'date') inp = `<input type="date" data-k="${esc(k)}" data-i="${i}" value="${esc(v)}">`;
       else if (tipo === 'hora') inp = `<input data-k="${esc(k)}" data-i="${i}" value="${esc(v)}" placeholder="1:30" inputmode="numeric">`;
@@ -453,7 +509,8 @@ function converterTab(rec, novaTab, texto) {
     'Folgas': { Colaborador: pessoa, 'Data início': dataBase, 'Data fim': '', Tipo: 'Folga alinhada', 'Aprovado por': 'Álex', 'Observação': tx },
     'Banco de Horas': { Colaborador: pessoa, Data: dataBase, Tipo: 'Crédito', 'Horas (h:mm)': (P.findHours(texto) || {}).valor || '', Motivo: tx, 'Aprovado por': 'Álex' },
     'Cobranças': { Colaborador: pessoa, Data: hoje(), 'O que foi cobrado': tx, Prazo: d.Prazo || '', Status: 'Aberta' },
-    'Alinhamentos': { Data: hoje(), 'Com quem': pessoa || d['Com quem'] || '', 'Responsável': pessoa || '', Assunto: d.Assunto || 'Geral', 'O que ficou combinado': tx, Prazo: d.Prazo || '', Status: 'Aberto' }
+    'Alinhamentos': { Data: hoje(), 'Com quem': pessoa || d['Com quem'] || '', 'Responsável': pessoa || '', Assunto: d.Assunto || 'Geral', 'O que ficou combinado': tx, Prazo: d.Prazo || '', Status: 'Aberto' },
+    'Ajustes Presença': { Data: dataBase <= hoje() ? dataBase : hoje(), Colaborador: pessoa, 'Código': 'P', Motivo: tx, Origem: 'Chat' }
   };
   return { tab: novaTab, data: m[novaTab] };
 }
@@ -606,7 +663,7 @@ function salvarPendente(pid) {
     return enfileirar(r.tab, data);
   });
   const m = msgs.find(x => x.pid === pid);
-  const resumo = pd.records.map(r => `<b>${ROTULO[r.tab]}</b> · ${esc(curto(r.data.Colaborador || r.data['Com quem'] || ''))}${r.data.Tipo ? ' · ' + esc(r.data.Tipo) : ''}`).join('<br>');
+  const resumo = pd.records.map(r => `<b>${ROTULO[r.tab]}</b> · ${esc(curto(r.data.Colaborador || r.data['Com quem'] || ''))}${r.data.Tipo ? ' · ' + esc(r.data.Tipo) : ''}${r.data['Código'] ? ' · ' + esc(r.data['Código']) : ''}`).join('<br>');
   if (m) { m.html = resumo; m.pid = null; m.cids = cids; m.res = navigator.onLine && cfg.url ? '⏳ Enviando para a planilha…' : '📥 Na fila: envio automático quando houver conexão'; }
   delete pend[pid];
   LS.set('coord_msgs', msgs); renderMsgs(false);
@@ -689,6 +746,12 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('click', e => { const r = e.target.closest('.row[data-pessoa]'); if (r) abrirPessoa(r.dataset.pessoa); });
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-pres]'); if (c) { const [nome, d] = c.dataset.pres.split('|'); abrirPresenca(nome, d); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.presaba) { presAba = b.dataset.presaba; renderEscala(); }
+  if (b.dataset.lembpres) novoLembrete('Preencher a presença do time', inicioLembretePresenca(), HORA_LEMBRETE_PRESENCA, 'Conferir quem faltou, atestado ou folga alinhada no app (aba Presença).', 'seg-sab');
+});
 
 function copiaAntiga(txt, fim) { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); fim(); } catch (e) { toast('Não consegui copiar: selecione o texto e copie'); } t.remove(); }
 
@@ -760,6 +823,7 @@ function renderPainel() {
       <div class="card"><h3>🟡 Folga hoje · ${br(d)}<span class="ct">${r.dsr.length + r.fol.length}</span></h3>${blocoFolga(d, false)}</div>
       <div class="card"><h3>📆 Folga amanhã · ${br(am)}<span class="ct">${ra.dsr.length + ra.fol.length}</span></h3>${blocoFolga(am, false)}</div>
       <div class="card"><h3>📋 Reporte de absenteísmo</h3>${cartaoReporte(painelRepDia || d, 'painel')}</div>
+      ${cartaoAbsMes()}
       <div class="card"><h3>🗓 Folgas e ausências · próximos 7 dias<span class="ct">${prox.length}</span></h3><div class="list">${prox.map(f => `<div class="row click" data-pessoa="${esc(f.Colaborador)}"><div class="t"><b>${esc(curto(f.Colaborador))}</b><small>${br(f['Data início'])}${f._fim !== f['Data início'] ? ' a ' + br(f._fim) : ''} · ${esc(f['Observação'] || '')}</small></div><span class="tag fol">${esc(f.Tipo || '')}</span>${f._pending ? '<span class="tag pend">na fila</span>' : ''}</div>`).join('') || '<div class="empty">Nenhuma folga alinhada nos próximos 7 dias.</div>'}</div></div>
       <div class="card"><h3>📌 Cobranças abertas<span class="ct">${ab.length}</span></h3><div class="list">${linhasCobr(ab.slice(0, 8))}</div></div>
       <div class="card"><h3>🤝 Alinhamentos abertos<span class="ct">${alab.length}</span></h3><div class="list">${alab.slice(0, 8).map(a => `<div class="row"><div class="t"><b>${esc(a.Assunto || 'Geral')} · ${esc(curto(a['Com quem'] || ''))}</b><small>${br(a.Data)}${a.Prazo ? ' · prazo ' + br(a.Prazo) : ''} — ${esc(a['O que ficou combinado'] || '')}</small></div>${a._row ? `<button data-concluir="Alinhamentos|${a._row}|alinhamentos">Concluir</button>` : '<span class="tag pend">na fila</span>'}</div>`).join('') || '<div class="empty">Nenhum alinhamento em aberto.</div>'}</div></div>
@@ -767,19 +831,127 @@ function renderPainel() {
     </div>
     ${S.planilha ? `<p style="text-align:center"><a href="${esc(S.planilha)}" target="_blank" rel="noopener" style="color:#fff">Abrir a planilha ↗</a></p>` : ''}`;
 }
+function cartaoAbsMes() {
+  const m = hoje().slice(0, 7); const dias = diasDoMes(m); const n = numerosDia(hoje());
+  const tot = noReporte().map(p => ({ p, t: totaisPessoa(p, dias) }));
+  const s = tot.reduce((a, x) => { ['P', 'A', 'I', 'G', 'V'].forEach(k => a[k] += x.t[k]); return a; }, { P: 0, A: 0, I: 0, G: 0, V: 0 });
+  const base = s.P + s.A + s.I + s.G + s.V;
+  const of = tot.filter(x => x.t.A + x.t.I).sort((a, b) => (b.t.I + b.t.A) - (a.t.I + a.t.A)).slice(0, 3);
+  return `<div class="card"><h3>✅ Presença e %ABS<span class="ct">${noReporte().length} no reporte</span></h3>
+    <table class="tbl"><tr><th></th><th>Hoje</th><th>Mês</th></tr>
+      <tr><td>%ABS</td><td class="n">${pct(n.abs)}</td><td class="n">${pct(base ? (s.A + s.I) / base : 0)}</td></tr>
+      <tr><td>Faltas injustificadas</td><td>${n.I}</td><td>${s.I}</td></tr>
+      <tr><td>Atestados</td><td>${n.A}</td><td>${s.A}</td></tr>
+      <tr><td>Abono / justificado</td><td>${n.G}</td><td>${s.G}</td></tr></table>
+    <div class="sub">Ofensores do mês</div><div class="list">${of.map(x => `<div class="row click" data-pessoa="${esc(x.p.Colaborador)}"><div class="t"><b>${esc(curto(x.p.Colaborador))}</b><small>${x.t.I} falta(s) · ${x.t.A} atestado(s)</small></div><span class="tag er">${pct(x.t.abs)}</span></div>`).join('') || '<div class="empty">Ninguém com falta ou atestado no mês.</div>'}</div>
+    <div class="acts" style="margin-top:10px"><button data-v="escala">Abrir lista de presença</button></div></div>`;
+}
 function linhasCobr(arr) {
   return arr.map(c => { const s = situacaoCobranca(c); return `<div class="row"><div class="av" style="--c:${cor(c.Colaborador)}">${inic(c.Colaborador)}</div><div class="t"><b>${esc(curto(c.Colaborador))}</b><small>${esc(c['O que foi cobrado'] || '')}${c.Data ? ' · cobrado em ' + br(c.Data) : ''}</small></div><span class="tag ${s.cls}">${s.t}</span>${(c.Status || 'Aberta') === 'Aberta' ? `<button class="g" title="Criar lembrete" data-lembrar="${esc(JSON.stringify([c.Colaborador, c['O que foi cobrado'] || '', c.Prazo || '']))}">🔔</button>` : ''}${c._pending ? '<span class="tag pend">na fila</span>' : (c.Status || 'Aberta') === 'Aberta' ? `<button data-concluir="Cobranças|${c._row}|cobrancas">Concluir</button>` : `<button class="g" data-reabrir="${c._row}">Reabrir</button>`}</div>`; }).join('') || '<div class="empty">Nada por aqui.</div>';
 }
 
+/* ================== presença ================== */
+let presAba = 'pres', presMes = null;
+const HORA_LEMBRETE_PRESENCA = '08:00';
+// primeiro dia de segunda a sábado em que o horário do lembrete ainda não passou
+function inicioLembretePresenca() {
+  const [h, mi] = HORA_LEMBRETE_PRESENCA.split(':').map(Number); const agora = new Date();
+  let d = (agora.getHours() * 60 + agora.getMinutes() >= h * 60 + mi) ? P.addDays(hoje(), 1) : hoje();
+  if (P.fromIso(d).getDay() === 0) d = P.addDays(d, 1);
+  return d;
+}
+function diasDoMes(m) { const [y, mm] = m.split('-').map(Number); const n = new Date(y, mm, 0).getDate(); return Array.from({ length: n }, (_, i) => `${m}-${pad(i + 1)}`); }
+function pessoasPresenca() {
+  return S.equipe.filter(p => p.Colaborador).slice().sort((a, b) => (ehJA(a) - ehJA(b)) || (a.Turno || '').localeCompare(b.Turno || '') || a.Colaborador.localeCompare(b.Colaborador));
+}
+function totaisPessoa(p, dias) {
+  const t = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0 };
+  dias.filter(d => d <= hoje()).forEach(d => { const c = codigoPresenca(p, d).cod; if (c in t) t[c]++; });
+  const base = t.P + t.A + t.I + t.G + t.V;
+  return { ...t, abs: base ? (t.A + t.I) / base : 0 };
+}
+function blocoPresencaHoje() {
+  const d = hoje(); const n = numerosDia(d);
+  const jas = ativos().filter(ehJA);
+  const fora = noReporte().map(p => ({ p, c: codigoPresenca(p, d) })).filter(x => x.c.cod && x.c.cod !== 'P');
+  return `<div class="card"><h3>✅ Presença de hoje · ${br(d)}<span class="ct">automática pela escala</span></h3>
+    <div class="kpis" style="margin-bottom:8px">
+      <div class="kpi" style="--c:var(--ok)"><b>${n.P}</b><span>Presentes</span></div>
+      <div class="kpi" style="--c:var(--ye)"><b>${n.F}</b><span>Folga / DSR</span></div>
+      <div class="kpi" style="--c:var(--er)"><b>${n.A + n.I}</b><span>Faltas + atestados</span></div>
+      <div class="kpi" style="--c:var(--wn)"><b>${n.G + n.X + n.LC + n.AF + n.V}</b><span>Abono, férias e outros</span></div>
+      <div class="kpi" style="--c:#7a4dd8"><b>${pct(n.abs)}</b><span>%ABS do dia</span></div>
+    </div>
+    ${fora.length ? `<div class="list">${fora.map(x => `<div class="row click" data-pres="${esc(x.p.Colaborador)}|${d}"><span class="cd cd-${x.c.cod}">${x.c.cod}</span><div class="t"><b>${esc(curto(x.p.Colaborador))}</b><small>${esc(CODIGOS[x.c.cod] || '')}${x.c.fonte === 'ajuste' && x.c.a['Motivo'] ? ' · ' + esc(x.c.a['Motivo']) : x.c.fonte === 'folga' ? ' · ' + esc(x.c.f.Tipo || '') : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">Todo mundo que estava escalado está como presente.</div>'}
+    ${jas.length ? `<div class="sub">Jovens aprendizes (fora do reporte)</div><div class="list">${jas.map(p => { const c = codigoPresenca(p, d); return `<div class="row click" data-pres="${esc(p.Colaborador)}|${d}"><span class="cd cd-${c.cod}">${c.cod || '–'}</span><div class="t"><b>${esc(apelido(p))}</b><small>${esc(p.Turno || '')} · ${esc(CODIGOS[c.cod] || 'Sem escala')}</small></div></div>`; }).join('')}</div>` : ''}
+    <p class="muted" style="font-size:12.5px;margin:10px 2px 0">Quem está escalado já entra como <b>P</b>. Para mudar, toque no nome ou na célula da grade, ou escreva no chat: <i>Jader faltou hoje</i>, <i>Rosane atestado hoje</i>, <i>Carlos veio hoje</i>.</p>
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button data-lembpres="1">🔔 Lembrete diário de presença</button><button class="g" onclick="irPara('painel')">Ver reporte</button></div></div>`;
+}
+function renderPresenca() {
+  const m = presMes || hoje().slice(0, 7);
+  const dias = diasDoMes(m); const ps = pessoasPresenca();
+  const ate = dias.filter(d => d <= hoje());
+  const tot = noReporte().map(p => ({ p, t: totaisPessoa(p, dias) }));
+  const soma = tot.reduce((a, x) => { ['P', 'A', 'I', 'G', 'V'].forEach(k => a[k] += x.t[k]); return a; }, { P: 0, A: 0, I: 0, G: 0, V: 0 });
+  const baseMes = soma.P + soma.A + soma.I + soma.G + soma.V;
+  const ofens = tot.filter(x => x.t.A + x.t.I).sort((a, b) => (b.t.I + b.t.A) - (a.t.I + a.t.A) || b.t.I - a.t.I).slice(0, 5);
+  const cab = dias.map(d => `<th class="${d === hoje() ? 'hj' : ''}">${DIAS[P.fromIso(d).getDay()].slice(0, 3)}<br>${d.slice(8)}</th>`).join('');
+  const linha = p => {
+    const ja = ehJA(p); const t = totaisPessoa(p, dias);
+    return `<tr class="${ja ? 'ja' : ''}"><td class="nm" title="${esc(p.Colaborador)}">${esc(apelido(p))}${ja ? ' <small>(JA)</small>' : ''}<br><small class="muted" style="font-weight:600">${esc(p.Turno || '')} · ${esc(escalaDe(p))}</small></td>${dias.map(d => {
+      const c = codigoPresenca(p, d);
+      return `<td class="c ${d > hoje() ? 'fut' : ''} ${c.fonte === 'ajuste' ? 'aj' : ''}" data-pres="${esc(p.Colaborador)}|${d}">${c.cod ? `<span class="cd cd-${c.cod}">${c.cod}</span>` : ''}</td>`;
+    }).join('')}<td class="tt">${t.P}</td><td class="tt">${t.A + t.I}</td><td class="tt">${ja ? '–' : pct(t.abs)}</td></tr>`;
+  };
+  const rodape = ['P', 'abs'].map(k => `<tr><td class="nm">${k === 'P' ? 'Presentes' : '%ABS dia'}</td>${dias.map(d => { if (d > hoje()) return '<td class="tt"></td>'; const n = numerosDia(d); return `<td class="tt" style="font-size:10.5px">${k === 'P' ? n.P : pct(n.abs).replace(',0%', '%')}</td>`; }).join('')}<td class="tt" colspan="3"></td></tr>`).join('');
+  return `${m === hoje().slice(0, 7) ? blocoPresencaHoje() : ''}
+    <div class="card"><h3>🗓 Lista de presença<span class="ct">${noReporte().length} no reporte · ${ativos().filter(ehJA).length} JA</span></h3>
+      <div class="filters" style="margin-bottom:10px"><label>Mês<input type="month" id="pm" value="${m}"></label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">%ABS do mês: <b>${pct(baseMes ? (soma.A + soma.I) / baseMes : 0)}</b></span><span class="tag">Faltas: <b>${soma.I}</b></span><span class="tag">Atestados: <b>${soma.A}</b></span><span class="tag">Dias contados: <b>${ate.length}</b></span></div></div>
+      <div class="legenda" style="margin-bottom:8px">${Object.keys(CODIGOS).map(k => `<span><span class="cd cd-${k}">${k}</span>${esc(CODIGOS[k])}</span>`).join('')}<span><span class="cd" style="box-shadow:inset 0 0 0 2px var(--ye)"> </span>ajuste manual</span></div>
+      <div class="pgrid"><table><thead><tr><th class="nm">Colaborador</th>${cab}<th>P</th><th>F+A</th><th>%ABS</th></tr></thead>
+        <tbody>${ps.map(linha).join('')}${rodape}</tbody></table></div>
+      <p class="muted" style="font-size:12px;margin:8px 2px 0">Dias futuros aparecem claros (previsão pela escala). JA não entra no %ABS nem no reporte. A aba <b>Presença</b> da planilha mostra a mesma grade.</p></div>
+    <div class="card"><h3>🚩 Ofensores do mês (falta + atestado)</h3><div class="list">${ofens.map(x => `<div class="row click" data-pessoa="${esc(x.p.Colaborador)}"><div class="av" style="--c:${cor(x.p.Colaborador)}">${inic(x.p.Colaborador)}</div><div class="t"><b>${esc(curto(x.p.Colaborador))}</b><small>${x.t.I} falta(s) · ${x.t.A} atestado(s) · ${x.t.P} presença(s)</small></div><span class="tag er">${pct(x.t.abs)}</span></div>`).join('') || '<div class="empty">Nenhuma falta ou atestado no mês.</div>'}</div></div>`;
+}
+function abrirPresenca(nome, d) {
+  const p = S.equipe.find(x => x.Colaborador === nome); if (!p) return;
+  const c = codigoPresenca(p, d);
+  const origem = { ajuste: 'ajuste manual', folga: 'folga/ausência lançada (' + (c.f && c.f.Tipo || '') + ')', escala: 'automático pela escala', status: 'status na Equipe', sem: 'sem escala cadastrada' }[c.fonte];
+  modal(`<h2>${esc(curto(nome))}</h2><p class="muted" style="margin:0 0 6px;font-size:13px">${diaSemana(d)}, ${br(d)} · agora: <b>${c.cod || '—'}</b> (${esc(origem)})${ehJA(p) ? ' · JA, fora do reporte' : ''}</p>
+    <div class="codes">${Object.keys(CODIGOS).filter(k => k !== 'D').map(k => `<button type="button" class="${k === c.cod ? 'on' : ''}" data-pcod="${k}"><span class="cd cd-${k}">${k}</span>${esc(CODIGOS[k])}</button>`).join('')}</div>
+    <label>Motivo (opcional)<input id="pmot" placeholder="Ex.: atestado de 1 dia, folga alinhada, chegou e foi embora…"></label>
+    <div class="acts" style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap">
+      ${c.fonte === 'ajuste' ? '<button class="g" data-pcod="">Voltar ao automático</button>' : ''}<button class="g" onclick="fecharModal()">Fechar</button></div>
+    <small class="muted">Toque no código para salvar. Fica registrado na aba Ajustes Presença.</small>`);
+  document.querySelectorAll('#mf [data-pcod]').forEach(b => b.onclick = () => {
+    const cod = b.dataset.pcod;
+    enfileirar('Ajustes Presença', { Data: d, Colaborador: nome, 'Código': cod, Motivo: $('#pmot').value.trim() || (cod ? CODIGOS[cod] : 'Voltou ao automático'), Origem: 'App' });
+    fecharModal(); toast(cod ? `${curto(nome)}: ${cod} em ${br(d)}` : 'Voltou ao automático');
+  });
+}
+
 function renderEscala() {
+  const seg = `<div class="card" style="padding:8px 10px"><div class="seg"><button class="${presAba === 'pres' ? 'on' : ''}" data-presaba="pres">Lista de presença</button><button class="${presAba === 'esc' ? 'on' : ''}" data-presaba="esc">Escala e folgas</button></div></div>`;
+  if (presAba === 'pres') {
+    $('#v-escala').innerHTML = `<div class="hero"><h1>Presença</h1><p>Preenchida sozinha pela escala. Você só mexe no que fugiu do previsto.</p></div>${seg}${renderPresenca()}`;
+    $('#pm').onchange = e => { presMes = e.target.value || null; renderEscala(); };
+    const g = $('.pgrid'), th = g && g.querySelector('thead th.hj');
+    if (th) g.scrollLeft = Math.max(0, th.offsetLeft - g.querySelector('thead .nm').offsetWidth - 3 * th.offsetWidth);
+    return;
+  }
+  $('#v-escala').innerHTML = seg + '<div id="esc-lista"></div>';
+  renderEscalaLista();
+}
+function renderEscalaLista() {
   const ini = escalaFiltro.ini || hoje(); const fim = escalaFiltro.fim || P.addDays(ini, 13);
   const dias = []; let d = ini; while (d <= fim && dias.length < 62) { dias.push(d); d = P.addDays(d, 1); }
   const folPer = folgas().filter(f => f['Data início'] <= fim && f._fim >= ini);
-  $('#v-escala').innerHTML = `
+  $('#esc-lista').innerHTML = `
     <div class="hero"><h1>Escala e folgas</h1><p>Confira antes de fechar a escala: DSR de cada grupo + folgas alinhadas, férias e ausências.</p></div>
     <div class="card"><div class="filters">
       <label>De<input type="date" id="ei" value="${ini}"></label><label>Até<input type="date" id="ef" value="${fim}"></label>
-      <button onclick="escalaFiltro={ini:null,fim:null};renderEscala()">Próximas 2 semanas</button></div>
+      <button onclick="escalaFiltro={ini:null,fim:null};renderEscalaLista()">Próximas 2 semanas</button></div>
       ${folPer.length ? `<div style="margin-top:10px" class="banner" ><b>Atenção:</b>&nbsp;${folPer.length} folga(s)/ausência(s) alinhada(s) no período: ${folPer.map(f => `${esc(curto(f.Colaborador))} (${br(f['Data início'])}${f._fim !== f['Data início'] ? '–' + br(f._fim) : ''})`).join(', ')}</div>` : ''}
     </div>
     <div class="card"><h3>📅 Hoje · ${diaSemana(hoje())}, ${br(hoje())}</h3>${blocoFolga(hoje(), true)}</div>
@@ -792,8 +964,8 @@ function renderEscala() {
         ${!semEsc && !r.dsr.length && !r.fol.length ? '<span class="tag trab">Time completo</span>' : ''}
         <span class="cnt">${['T1', 'T2', 'T3'].map(t => { const n = r.trab.filter(x => x.p.Turno === t).length; const f = [...r.dsr, ...r.fol].filter(x => x.p.Turno === t).length; return n + f ? `${t}: ${n} trab. / ${f} folga` : ''; }).filter(Boolean).join(' · ')} · <b>Total: ${r.trab.length} trab. / ${r.dsr.length + r.fol.length} folga</b></span></div></div>`;
     }).join('')}</div>`;
-  $('#ei').onchange = e => { escalaFiltro.ini = e.target.value; if (escalaFiltro.fim && escalaFiltro.fim < escalaFiltro.ini) escalaFiltro.fim = null; renderEscala(); };
-  $('#ef').onchange = e => { escalaFiltro.fim = e.target.value; escalaFiltro.ini = escalaFiltro.ini || hoje(); renderEscala(); };
+  $('#ei').onchange = e => { escalaFiltro.ini = e.target.value; if (escalaFiltro.fim && escalaFiltro.fim < escalaFiltro.ini) escalaFiltro.fim = null; renderEscalaLista(); };
+  $('#ef').onchange = e => { escalaFiltro.fim = e.target.value; escalaFiltro.ini = escalaFiltro.ini || hoje(); renderEscalaLista(); };
 }
 
 function renderTime() {
@@ -886,7 +1058,8 @@ function cartaoLembrete(pid) {
     <div class="fields"><label class="full">O que lembrar<input data-lk="titulo" data-pid="${pid}" value="${esc(l.titulo)}" placeholder="Ex.: cobrar o Reginaldo do inventário"></label>
       <label>Data<input type="date" data-lk="data" data-pid="${pid}" value="${esc(l.data)}"></label>
       <label>Hora<input type="time" data-lk="hora" data-pid="${pid}" value="${esc(l.hora)}"></label>
-      <label class="full">Detalhe (opcional)<input data-lk="detalhe" data-pid="${pid}" value="${esc(l.detalhe || '')}"></label></div>
+      <label class="full">Detalhe (opcional)<input data-lk="detalhe" data-pid="${pid}" value="${esc(l.detalhe || '')}"></label>
+      <label class="full">Repetir<select data-lk="repetir" data-pid="${pid}">${[['', 'Só uma vez'], ['diario', 'Todo dia'], ['seg-sab', 'Segunda a sábado'], ['seg-sex', 'Segunda a sexta']].map(([v, t]) => `<option value="${v}" ${(l.repetir || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
     <div class="acts"><button class="p" data-criarlemb="${pid}">Criar lembrete</button><button class="g" data-cancelar="${pid}">Cancelar</button></div>
     <small class="muted">O celular avisa na hora pelo app Google Agenda.</small>`;
 }
@@ -906,7 +1079,8 @@ async function criarLembrete(pid) {
   try {
     if (m) { m.res = '⏳ Criando na Agenda…'; renderMsgs(false); }
     await api('POST', { action: 'lembrete', clientId: pd.cid || (pd.cid = uid()), data: l });
-    if (m) { m.pid = null; m.html = `<b>🔔 ${esc(l.titulo)}</b><br>${diaSemana(l.data)}, ${br(l.data)} às ${esc(l.hora)}`; m.res = '✅ Criado na sua Agenda Google (o celular vai avisar)'; }
+    const REP = { diario: 'todo dia', 'seg-sab': 'de segunda a sábado', 'seg-sex': 'de segunda a sexta' };
+    if (m) { m.pid = null; m.html = `<b>🔔 ${esc(l.titulo)}</b><br>${l.repetir ? `${REP[l.repetir]} às ${esc(l.hora)}, a partir de ${br(l.data)}` : `${diaSemana(l.data)}, ${br(l.data)} às ${esc(l.hora)}`}`; m.res = '✅ Criado na sua Agenda Google (o celular vai avisar)'; }
     delete pend[pid]; sincronizar();
   } catch (e) { if (m) m.res = '⚠️ Não criou: ' + esc(e.message) + (/não permitida|Ação inválida|undefined/i.test(e.message) ? ' (publique a nova versão do Apps Script)' : ''); }
   LS.set('coord_msgs', msgs); renderMsgs(false);
@@ -924,8 +1098,8 @@ async function enviarEmail(pid, previa) {
   } catch (err) { if (m) m.res = '⚠️ Não enviou: ' + esc(err.message); }
   LS.set('coord_msgs', msgs); renderMsgs(false);
 }
-function novoLembrete(titulo, data, hora, detalhe) {
-  const pid = uid(); pend[pid] = { lembrete: { titulo, data: data || hoje(), hora: hora || '08:00', detalhe: detalhe || '' } };
+function novoLembrete(titulo, data, hora, detalhe, repetir) {
+  const pid = uid(); pend[pid] = { lembrete: { titulo, data: data || hoje(), hora: hora || '08:00', detalhe: detalhe || '', repetir: repetir || '' } };
   if (viewAtual !== 'chat') irPara('chat');
   addMsg({ de: 'b', pid, html: '' });
 }
