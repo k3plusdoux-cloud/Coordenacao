@@ -375,7 +375,7 @@ function cartaoReporte(d, id) {
 
 function resumoDia(d) {
   const r = { dsr: [], fol: [], trab: [], sem: [] };
-  ativos().forEach(p => { const s = situacao(p, d); r[s.tipo].push({ p, s }); });
+  noReporte().forEach(p => { const s = situacao(p, d); r[s.tipo].push({ p, s }); }); // JA fora das contagens
   return r;
 }
 function situacaoCobranca(c) {
@@ -587,7 +587,7 @@ function respostaConsulta(q) {
   return 'Não entendi.';
 }
 function tabelaTurnos(r) {
-  const turnos = [...new Set(ativos().map(p => p.Turno || '—'))].sort();
+  const turnos = [...new Set(noReporte().map(p => p.Turno || '—'))].sort();
   const c = (arr, t) => arr.filter(x => (x.p.Turno || '—') === t).length;
   const fol = [...r.dsr, ...r.fol];
   return `<table class="tbl"><tr><th>Turno</th><th>Trabalhando</th><th>Folga</th></tr>
@@ -790,7 +790,7 @@ function render() {
   const ab = cobrancas().filter(c => (c.Status || 'Aberta') === 'Aberta');
   const venc = ab.filter(c => c.Prazo && c.Prazo <= hoje());
   const bd = $('#bdc'); bd.hidden = !venc.length; bd.textContent = venc.length;
-  $('#sub').textContent = `Inventário · Álex · ${ativos().length} no time`;
+  $('#sub').textContent = `Inventário · Álex · ${noReporte().length} no time${ativos().filter(ehJA).length ? ' + ' + ativos().filter(ehJA).length + ' JA' : ''}`;
   if (viewAtual === 'painel') renderPainel();
   if (viewAtual === 'escala') renderEscala();
   if (viewAtual === 'time') renderTime();
@@ -810,7 +810,7 @@ function renderPainel() {
   const ult = obs().slice().sort((a, b) => (a.Data || '') < (b.Data || '') ? 1 : -1).slice(0, 6);
   const nomesLista = arr => arr.length ? arr.map(x => `<div class="row click" data-pessoa="${esc(x.p.Colaborador)}"><div class="av" style="--c:${cor(x.p.Colaborador)}">${inic(x.p.Colaborador)}</div><div class="t"><b>${esc(curto(x.p.Colaborador))}</b><small>${esc(x.p.Turno || '')} · ${esc(x.p.DSR || '')}</small></div><span class="tag ${x.s.tipo}">${esc(x.s.txt)}</span></div>`).join('') : '<div class="empty">Ninguém.</div>';
   $('#v-painel').innerHTML = `
-    <div class="hero"><h1>${diaSemana(d)}, ${br(d)}</h1><p>${r.sem.length ? 'Escala DSR de hoje não cadastrada' : `${r.trab.length} de ${ativos().length} trabalhando hoje`}</p></div>
+    <div class="hero"><h1>${diaSemana(d)}, ${br(d)}</h1><p>${r.sem.length ? 'Escala DSR de hoje não cadastrada' : `${r.trab.length} de ${noReporte().length} trabalhando hoje`}</p></div>
     <div class="kpis">
       <div class="kpi" style="--c:var(--ok)"><b>${r.trab.length}</b><span>Trabalhando hoje</span></div>
       <div class="kpi" style="--c:var(--ye)"><b>${r.dsr.length}</b><span>DSR hoje</span></div>
