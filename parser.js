@@ -157,6 +157,31 @@
     const idx = ctx._idx || buildIndex(ctx.nomes || []);
     const t = norm(text).trim();
     if (ehListaDiaristas(text)) return { kind: 'diaristas', texto: text, lista: parseDiaristas(text, hoje) };
+    if (/^(atribuicoes|atribuicao|atribuir|distribuir|organizar o time|organizacao)\b/.test(t)) return { kind: 'query', q: { tipo: 'atribuicoes' }, texto: text, pessoas: [], datas: [] };
+    // e-mail: "manda um e-mail para fulano@x.com: texto"
+    if (/^(manda|mande|mandar|envia|envie|enviar|escreve|escreva)\s+(um\s+)?e-?mail\b/.test(t)) {
+      const emails = String(text).match(/[^@\s,;:]+@[^@\s,;:]+\.[^@\s,;:]+/g) || [];
+      let corpo = String(text).replace(/^\s*\S+\s+(um\s+)?e-?mail\s*/i, '').replace(/[^@\s,;:]+@[^@\s,;:]+\.[^@\s,;:]+/g, '').replace(/^\s*(para|pra|pro)\s*/i, '').replace(/^[\s:,-]+/, '').trim();
+      const sobre = corpo.match(/^sobre\s+(.{3,60}?)(?:[:.\n]|$)/i);
+      return { kind: 'email', texto: text, email: { para: emails.join(', '), assunto: sobre ? sobre[1].trim() : '', corpo: sobre ? corpo.slice(sobre[0].length).trim() : corpo } };
+    }
+    // lembrete: "me lembra amanhã às 8h de cobrar o Jader"
+    if (/\b(me lembra|me lembre|lembrete|lembrar|me avisa|me avise|notifica|notificacao|alarme)\b/.test(t)) {
+      const datas = findDates(text, hoje);
+      const h = t.match(/\b(?:as|a)?\s*(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b/);
+      const hora = h && +h[1] < 24 ? `${pad(+h[1])}:${pad(+(h[2] || 0))}` : '';
+      // tira as palavras de comando, data e hora, mantendo o resto do texto
+      const FORA = new Set(['me', 'lembra', 'lembre', 'lembrete', 'lembrar', 'avisa', 'avise', 'notifica', 'notificacao', 'notificar', 'alarme', 'coloca', 'cria', 'criar', 'poe', 'aqui', 'salva', 'salvar', 'hoje', 'amanha', 'ontem', 'as', 'a', 'pra', 'para', 'mim', 'e', 'um', 'uma', 'depois', 'de', 'proxima', 'proximo', 'na', 'no', 'dia', 'domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'feira', 'que', 'vem']);
+      const toks = String(text).trim().split(/\s+/);
+      let ini = 0;
+      while (ini < toks.length) {
+        const w = norm(toks[ini]).replace(/[^a-z0-9:\/]/g, '');
+        if (FORA.has(w) || /^\d{1,2}(h|:)?\d{0,2}h?$/.test(w) || /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(w) || /^\d{1,2}:\d{2}$/.test(w) || /^-?feira$/.test(w) || !w) ini++; else break;
+      }
+      let titulo = toks.slice(ini).filter(x => !/^(às|as)$/i.test(x) && !/^\d{1,2}(h|:\d{2})h?$/i.test(x)).join(' ').replace(/\s+/g, ' ').trim();
+      if (titulo.split(' ').every(w => FORA.has(norm(w).replace(/[^a-z]/g, '')))) titulo = '';
+      return { kind: 'lembrete', texto: text, lembrete: { titulo, data: datas[0] || '', hora } };
+    }
     const achados = findPeople(text, idx);
     const pessoas = achados.pessoas;
     const datas = findDates(text, hoje);

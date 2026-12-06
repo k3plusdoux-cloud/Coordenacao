@@ -192,6 +192,7 @@ section[hidden]{display:none!important}
         <button data-q="quem está de folga amanhã?">Folga amanhã</button>
         <button data-q="cobranças">Cobranças</button>
         <button data-q="reporte">Reporte</button>
+        <button data-q="atribuições">Atribuições</button>
         <button data-q="resumo">Resumo</button>
         <button data-q="ajuda">Como usar</button>
       </div>
@@ -470,6 +471,15 @@ function responder(texto) {
     const pid = uid(); pend[pid] = { diaristas: true, lista: r.lista, texto };
     return addMsg({ de: 'b', pid, html: '' });
   }
+  if (r.kind === 'lembrete') {
+    const l = r.lembrete;
+    if (!l.titulo || l.titulo.split(' ').length < 2) { const ant = msgs.filter(x => x.de === 'u').slice(-2, -1)[0]; if (ant) l.titulo = ant.txt.slice(0, 120); }
+    if (!l.data) { const agora = new Date(); l.data = l.hora && l.hora < `${pad(agora.getHours())}:${pad(agora.getMinutes())}` ? P.addDays(hoje(), 1) : hoje(); }
+    if (!l.hora) l.hora = '08:00';
+    const pid = uid(); pend[pid] = { lembrete: l }; return addMsg({ de: 'b', pid, html: '' });
+  }
+  if (r.kind === 'email') { const pid = uid(); pend[pid] = { email: r.email }; return addMsg({ de: 'b', pid, html: '' }); }
+  if (r.kind === 'query' && r.q.tipo === 'atribuicoes') { irPara('time'); return addMsg({ de: 'b', html: 'Abri a aba <b>Time</b>: distribua o pessoal em <b>Atribuições de hoje</b> e copie a mensagem pronta.' }); }
   if (r.kind === 'query') return addMsg({ de: 'b', html: respostaConsulta(r.q) });
   if (r.kind === 'needPerson') {
     const pid = uid(); pend[pid] = { ...r, texto, escolher: true };
@@ -491,6 +501,9 @@ function respostaConsulta(q) {
     <li><i>Alinhado com Antonio: avisar atraso antes do turno</i> → Alinhamentos</li>
     <li><i>Thiago +1:30 banco de horas</i> / <i>Katherine compensou 2h</i> → Banco de horas</li></ul>
     <b>Perguntas:</b> <i>quem está de folga amanhã?</i>, <i>escala 24/12</i>, <i>cobranças</i>, <i>resumo</i>, <i>reporte</i> (absenteísmo para o WhatsApp), ou só o nome da pessoa.<br>
+    <b>Lembrete:</b> <i>me lembra amanhã às 8h de cobrar o Jader</i> (avisa no celular pela Agenda Google).<br>
+    <b>E-mail:</b> <i>manda um e-mail para nome@empresa.com sobre escala: texto</i> (eu mostro antes de enviar).<br>
+    <b>Atribuições:</b> <i>atribuições</i> abre a distribuição do time com a mensagem pronta.<br>
     <b>Diaristas:</b> cole a lista de confirmados da agência aqui no chat que eu organizo e salvo na aba Diaristas.<br>
     Antes de salvar eu mostro o que entendi para você conferir.`;
   if (q.tipo === 'escala') {
@@ -571,7 +584,8 @@ function renderMsgs(scroll) {
   }
   box.innerHTML = msgs.map(m => {
     if (m.de === 'u') return `<div class="m u">${esc(m.txt)}<small class="h">${hora(m.ts)}</small></div>`;
-    const html = m.pid && pend[m.pid] && pend[m.pid].diaristas ? cartaoDiaristas(m.pid) : m.pid && pend[m.pid] && !pend[m.pid].escolher ? cartaoRegistro(m.pid) : m.html;
+    const pp = m.pid && pend[m.pid];
+    const html = pp && pp.lembrete ? cartaoLembrete(m.pid) : pp && pp.email ? cartaoEmail(m.pid) : m.pid && pend[m.pid] && pend[m.pid].diaristas ? cartaoDiaristas(m.pid) : m.pid && pend[m.pid] && !pend[m.pid].escolher ? cartaoRegistro(m.pid) : m.html;
     return `<div class="m b" data-id="${m.id}">${html}${m.res ? `<div class="res">${m.res}</div>` : ''}<small class="h">${hora(m.ts)}</small></div>`;
   }).join('');
   if (scroll) box.scrollTop = box.scrollHeight;
@@ -610,6 +624,9 @@ document.addEventListener('change', e => {
     const m = msgs.find(x => x.id === (box && box.dataset.id)); if (m) { m.html = `<b>Reporte do dia</b>${cartaoReporte(t.value, id)}`; LS.set('coord_msgs', msgs); renderMsgs(false); }
     return;
   }
+  if (t.dataset.atrib !== undefined) { const d = hoje(); const m = mapaAtrib(d); if (t.value) m[t.dataset.atrib] = t.value; else delete m[t.dataset.atrib]; LS.set('coord_atrib_' + d, m); renderTime(); return; }
+  if (t.dataset.lk && pend[t.dataset.pid]) { pend[t.dataset.pid].lembrete[t.dataset.lk] = t.value; return; }
+  if (t.dataset.ek && pend[t.dataset.pid]) { pend[t.dataset.pid].email[t.dataset.ek] = t.value; return; }
   if (t.dataset.dk && pend[t.dataset.pid]) { pend[t.dataset.pid].lista[t.dataset.dk] = t.value; if (t.dataset.dk === 'data') renderMsgs(false); return; }
   if (t.dataset.di !== undefined && pend[t.dataset.pid]) { pend[t.dataset.pid].lista.itens[+t.dataset.di].atribuicao = t.value; return; }
   if (t.matches('.mudaTab')) {
@@ -625,6 +642,8 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.matches('.fields [data-k]')) { const pd = pend[t.closest('.fields').dataset.pid]; if (pd) pd.records[+t.dataset.i].data[t.dataset.k] = t.value; }
+  if (t.dataset.lk && pend[t.dataset.pid]) pend[t.dataset.pid].lembrete[t.dataset.lk] = t.value;
+  if (t.dataset.ek && pend[t.dataset.pid]) pend[t.dataset.pid].email[t.dataset.ek] = t.value;
   if (t.id === 'ci') { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
 });
 document.addEventListener('click', e => {
@@ -645,6 +664,13 @@ document.addEventListener('click', e => {
   if (b.dataset.reabrir) { atualizarLinha('Cobranças', +b.dataset.reabrir, { Status: 'Aberta', 'Concluída em': '' }, 'cobrancas'); }
   if (b.dataset.cobraba) { cobrAba = b.dataset.cobraba; render(); }
   if (b.dataset.salvardiar) salvarDiaristas(b.dataset.salvardiar);
+  if (b.dataset.criarlemb) criarLembrete(b.dataset.criarlemb);
+  if (b.dataset.enviaremail) enviarEmail(b.dataset.enviaremail, false);
+  if (b.dataset.prevemail) enviarEmail(b.dataset.prevemail, true);
+  if (b.dataset.lembrar) { const [nome, txt, prazo] = JSON.parse(b.dataset.lembrar); novoLembrete(`Cobrar ${curto(nome)}: ${txt}`, prazo || hoje(), '08:00'); }
+  if (b.dataset.atturno) { atribTurno = b.dataset.atturno; renderTime(); }
+  if (b.dataset.addativ) { const v = $('#novaAtiv').value.trim(); if (v) { const a = atividades(); if (!a.includes(v)) a.push(v); LS.set('coord_atividades', a); renderTime(); } }
+  if (b.dataset.salvaratrib) salvarAtrib();
   if (b.dataset.diardia) { diarDia = b.dataset.diardia; renderDiar(); }
   if (b.dataset.copiar) {
     const txt = document.getElementById(b.dataset.copiar).textContent;
@@ -732,7 +758,7 @@ function renderPainel() {
     ${S.planilha ? `<p style="text-align:center"><a href="${esc(S.planilha)}" target="_blank" rel="noopener" style="color:#fff">Abrir a planilha ↗</a></p>` : ''}`;
 }
 function linhasCobr(arr) {
-  return arr.map(c => { const s = situacaoCobranca(c); return `<div class="row"><div class="av" style="--c:${cor(c.Colaborador)}">${inic(c.Colaborador)}</div><div class="t"><b>${esc(curto(c.Colaborador))}</b><small>${esc(c['O que foi cobrado'] || '')}${c.Data ? ' · cobrado em ' + br(c.Data) : ''}</small></div><span class="tag ${s.cls}">${s.t}</span>${c._pending ? '<span class="tag pend">na fila</span>' : (c.Status || 'Aberta') === 'Aberta' ? `<button data-concluir="Cobranças|${c._row}|cobrancas">Concluir</button>` : `<button class="g" data-reabrir="${c._row}">Reabrir</button>`}</div>`; }).join('') || '<div class="empty">Nada por aqui.</div>';
+  return arr.map(c => { const s = situacaoCobranca(c); return `<div class="row"><div class="av" style="--c:${cor(c.Colaborador)}">${inic(c.Colaborador)}</div><div class="t"><b>${esc(curto(c.Colaborador))}</b><small>${esc(c['O que foi cobrado'] || '')}${c.Data ? ' · cobrado em ' + br(c.Data) : ''}</small></div><span class="tag ${s.cls}">${s.t}</span>${(c.Status || 'Aberta') === 'Aberta' ? `<button class="g" title="Criar lembrete" data-lembrar="${esc(JSON.stringify([c.Colaborador, c['O que foi cobrado'] || '', c.Prazo || '']))}">🔔</button>` : ''}${c._pending ? '<span class="tag pend">na fila</span>' : (c.Status || 'Aberta') === 'Aberta' ? `<button data-concluir="Cobranças|${c._row}|cobrancas">Concluir</button>` : `<button class="g" data-reabrir="${c._row}">Reabrir</button>`}</div>`; }).join('') || '<div class="empty">Nada por aqui.</div>';
 }
 
 function renderEscala() {
@@ -763,7 +789,8 @@ function renderEscala() {
 function renderTime() {
   const d = hoje();
   const grupos = {}; ativos().forEach(p => { (grupos[p.Turno || 'Sem turno'] = grupos[p.Turno || 'Sem turno'] || []).push(p); });
-  $('#v-time').innerHTML = `<div class="hero"><h1>Time</h1><p>${ativos().length} pessoas ativas. Toque em alguém para ver o histórico.</p></div>
+  $('#v-time').innerHTML = `<div class="hero"><h1>Time</h1><p>${ativos().length} pessoas ativas. Distribua as atribuições do dia e mande no WhatsApp.</p></div>
+    ${blocoAtrib()}
     <div class="grid g2">${Object.keys(grupos).sort().map(t => `<div class="card"><h3>Turno ${esc(t)}${grupos[t][0] && grupos[t][0].Horário ? ` <small class="muted" style="font-weight:600">${esc(grupos[t][0].Horário)}</small>` : ''}<span class="ct">${grupos[t].length}</span></h3><div class="list">${grupos[t].map(p => {
       const s = situacao(p, d); const sl = saldo(p.Colaborador); const ab = cobrancas().filter(c => c.Colaborador === p.Colaborador && (c.Status || 'Aberta') === 'Aberta').length;
       return `<div class="row click" data-pessoa="${esc(p.Colaborador)}"><div class="av" style="--c:${cor(p.Colaborador)}">${inic(p.Colaborador)}</div><div class="t"><b>${esc(p.Colaborador)}</b><small>${esc(p.Função || '')} · ${esc(p.DSR || '')} · banco ${minHoras(sl)}${ab ? ` · ${ab} cobrança(s)` : ''}</small></div><span class="tag ${s.tipo}">${esc(s.txt)}</span></div>`;
@@ -840,6 +867,108 @@ function salvarDiaristas(pid) {
   const m = msgs.find(x => x.pid === pid);
   if (m) { m.pid = null; m.cids = cids; m.html = `<b>Diaristas · ${br(L.data)}</b><br>${novos.length} salvo(s)${L.itens.length - novos.length ? `, ${L.itens.length - novos.length} já estavam cadastrados` : ''}.`; m.res = cids.length ? '⏳ Enviando para a planilha…' : ''; }
   delete pend[pid]; LS.set('coord_msgs', msgs); renderMsgs(false);
+}
+
+/* ================== lembretes e e-mail (Apps Script) ================== */
+function cartaoLembrete(pid) {
+  const l = pend[pid].lembrete;
+  return `<div class="dest">🔔 Lembrete na sua Agenda Google</div>
+    <div class="fields"><label class="full">O que lembrar<input data-lk="titulo" data-pid="${pid}" value="${esc(l.titulo)}" placeholder="Ex.: cobrar o Reginaldo do inventário"></label>
+      <label>Data<input type="date" data-lk="data" data-pid="${pid}" value="${esc(l.data)}"></label>
+      <label>Hora<input type="time" data-lk="hora" data-pid="${pid}" value="${esc(l.hora)}"></label>
+      <label class="full">Detalhe (opcional)<input data-lk="detalhe" data-pid="${pid}" value="${esc(l.detalhe || '')}"></label></div>
+    <div class="acts"><button class="p" data-criarlemb="${pid}">Criar lembrete</button><button class="g" data-cancelar="${pid}">Cancelar</button></div>
+    <small class="muted">O celular avisa na hora pelo app Google Agenda.</small>`;
+}
+function cartaoEmail(pid) {
+  const m = pend[pid].email;
+  return `<div class="dest">✉️ E-mail pela sua conta</div>
+    <div class="fields"><label class="full">Para (separe com vírgula)<input data-ek="para" data-pid="${pid}" value="${esc(m.para)}" placeholder="nome@empresa.com"></label>
+      <label class="full">Assunto<input data-ek="assunto" data-pid="${pid}" value="${esc(m.assunto)}"></label>
+      <label class="full">Texto<textarea rows="5" data-ek="corpo" data-pid="${pid}">${esc(m.corpo)}</textarea></label></div>
+    <div class="acts"><button class="p" data-enviaremail="${pid}">Enviar e-mail</button><button class="g" data-prevemail="${pid}">Mandar prévia para mim</button><button class="g" data-cancelar="${pid}">Cancelar</button></div>`;
+}
+async function criarLembrete(pid) {
+  const pd = pend[pid]; if (!pd) return; const l = pd.lembrete;
+  if (!l.titulo.trim()) return toast('Escreva o que lembrar');
+  if (!l.data || !l.hora) return toast('Preencha data e hora');
+  const m = msgs.find(x => x.pid === pid);
+  try {
+    if (m) { m.res = '⏳ Criando na Agenda…'; renderMsgs(false); }
+    await api('POST', { action: 'lembrete', clientId: pd.cid || (pd.cid = uid()), data: l });
+    if (m) { m.pid = null; m.html = `<b>🔔 ${esc(l.titulo)}</b><br>${diaSemana(l.data)}, ${br(l.data)} às ${esc(l.hora)}`; m.res = '✅ Criado na sua Agenda Google (o celular vai avisar)'; }
+    delete pend[pid]; sincronizar();
+  } catch (e) { if (m) m.res = '⚠️ Não criou: ' + esc(e.message) + (/não permitida|Ação inválida|undefined/i.test(e.message) ? ' (publique a nova versão do Apps Script)' : ''); }
+  LS.set('coord_msgs', msgs); renderMsgs(false);
+}
+async function enviarEmail(pid, previa) {
+  const pd = pend[pid]; if (!pd) return; const e = { ...pd.email };
+  if (previa) e.para = 'k3plus.doux@gmail.com';
+  if (!e.para || !e.assunto || !e.corpo) return toast('Preencha para, assunto e texto');
+  if (!previa && !confirm(`Enviar este e-mail para ${e.para}?`)) return;
+  const m = msgs.find(x => x.pid === pid);
+  try {
+    await api('POST', { action: 'email', data: e });
+    if (previa) { if (m) m.res = '📨 Prévia enviada para k3plus.doux@gmail.com. Confira e depois toque em Enviar.'; }
+    else { if (m) { m.pid = null; m.html = `<b>✉️ ${esc(e.assunto)}</b><br>Para: ${esc(e.para)}`; m.res = '✅ E-mail enviado'; } delete pend[pid]; }
+  } catch (err) { if (m) m.res = '⚠️ Não enviou: ' + esc(err.message); }
+  LS.set('coord_msgs', msgs); renderMsgs(false);
+}
+function novoLembrete(titulo, data, hora, detalhe) {
+  const pid = uid(); pend[pid] = { lembrete: { titulo, data: data || hoje(), hora: hora || '08:00', detalhe: detalhe || '' } };
+  if (viewAtual !== 'chat') irPara('chat');
+  addMsg({ de: 'b', pid, html: '' });
+}
+
+/* ================== atribuições do time ================== */
+const ATIV_PADRAO = ['Insucesso', 'Inventário', 'Suporte inventário, insucesso e devolução', 'Devolução'];
+let atribTurno = 'Todos';
+const apelido = p => p.Apelido || String(p.Colaborador).split(' ')[0];
+const juntar = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1];
+function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
+function atividades() { return LS.get('coord_atividades', ATIV_PADRAO); }
+function mapaAtrib(d) {
+  let m = LS.get('coord_atrib_' + d, null);
+  if (m) return m;
+  // começa com a última distribuição salva (planilha) para facilitar
+  const hist = (S.atribuicoes || []).filter(x => x.Data && x.Data < d).sort((a, b) => a.Data < b.Data ? 1 : -1);
+  m = {};
+  if (hist.length) { const ult = hist[0].Data; hist.filter(x => x.Data === ult).forEach(x => { m[x.Colaborador] = x['Atribuição']; }); }
+  return m;
+}
+function pessoasDoDia(d) {
+  const r = resumoDia(d);
+  const col = r.trab.map(x => ({ id: x.p.Colaborador, nome: apelido(x.p), turno: x.p.Turno || '', tipo: 'Colaborador' }));
+  const dia = diaristasDia(d).map(x => ({ id: x.Nome, nome: String(x.Nome).split(' ')[0] + ' (diarista)', curto: String(x.Nome).split(' ')[0], turno: x['Horário'] || '', tipo: 'Diarista' }));
+  return [...col, ...dia];
+}
+function textoAtrib(d) {
+  const m = mapaAtrib(d); const ps = pessoasDoDia(d).filter(x => atribTurno === 'Todos' || x.turno === atribTurno || x.tipo === 'Diarista');
+  const linhas = atividades().map(a => { const n = ps.filter(x => m[x.id] === a).map(x => x.curto || x.nome); return n.length ? `${juntar(n)} *${a}*` : ''; }).filter(Boolean);
+  return `${saudacao()}\n\nAtribuições para hoje\n\n${linhas.join('\n')}`;
+}
+function blocoAtrib() {
+  const d = hoje(); const m = mapaAtrib(d); const ativs = atividades();
+  const ps = pessoasDoDia(d).filter(x => atribTurno === 'Todos' || x.turno === atribTurno || x.tipo === 'Diarista');
+  const turnos = ['Todos', ...new Set(ativos().map(p => p.Turno).filter(Boolean))].sort((a, b) => a === 'Todos' ? -1 : a.localeCompare(b));
+  const semAtrib = ps.filter(x => !m[x.id]).length;
+  const txt = textoAtrib(d);
+  return `<div class="card"><h3>🧩 Atribuições de hoje · ${br(d)}<span class="ct">${ps.length} pessoas</span></h3>
+    <div class="seg" style="margin-bottom:8px">${turnos.map(t => `<button class="${t === atribTurno ? 'on' : ''}" data-atturno="${t}">${t}</button>`).join('')}</div>
+    <div class="list">${ps.map(x => `<div class="row"><div class="av" style="--c:${cor(x.id)}">${inic(x.id)}</div><div class="t"><b>${esc(x.nome)}</b><small>${esc(x.turno)}</small></div>
+      <select data-atrib="${esc(x.id)}" style="max-width:52%"><option value="">— sem atribuição —</option>${ativs.map(a => `<option ${m[x.id] === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>`).join('') || '<div class="empty">Ninguém trabalhando hoje pela escala.</div>'}</div>
+    <div class="filters" style="margin-top:10px"><label>Nova atribuição<input id="novaAtiv" placeholder="Ex.: Recebimento"></label><button data-addativ="1">Adicionar</button></div>
+    ${semAtrib ? `<div class="banner" style="margin:10px 0 0">${semAtrib} pessoa(s) sem atribuição ainda.</div>` : ''}
+    <div class="sub">Mensagem pronta</div><div class="rep" id="rep-atrib">${esc(txt)}</div>
+    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-copiar="rep-atrib">📋 Copiar</button><a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><button class="ok" type="button">WhatsApp</button></a><button data-salvaratrib="1">Salvar na planilha</button></div></div>`;
+}
+function salvarAtrib() {
+  const d = hoje(); const m = mapaAtrib(d);
+  const ps = pessoasDoDia(d).filter(x => m[x.id] && (atribTurno === 'Todos' || x.turno === atribTurno || x.tipo === 'Diarista'));
+  const ja = new Set((S.atribuicoes || []).concat(outbox.filter(o => o.tab === 'Atribuições').map(o => o.data)).filter(x => String(x.Data).slice(0, 10) === d).map(x => x.Colaborador + '|' + x['Atribuição']));
+  const novos = ps.filter(x => !ja.has(x.id + '|' + m[x.id]));
+  novos.forEach(x => enfileirar('Atribuições', { Data: d, Turno: x.turno, Colaborador: x.id, 'Atribuição': m[x.id], Tipo: x.tipo }));
+  toast(novos.length ? `${novos.length} atribuição(ões) salvas na planilha` : 'Já estava salvo');
 }
 
 function abrirPessoa(nome) {
