@@ -227,6 +227,11 @@
       base = { 'Data': datas[0] && datas[0] <= hoje ? datas[0] : hoje, 'Tipo': tipoObservacao(t), 'Fato (o que aconteceu)': textoLimpo, 'Ação tomada': '', 'Alinhado com RH?': 'Não' };
     }
 
+    // sem nome: observação e cobrança viram anotação geral (não trava perguntando); o resto precisa de pessoa
+    // (atraso, falta, elogio, advertência… são sobre alguém: continua perguntando)
+    if (!pessoas.length && ((tab === 'Observações' && base.Tipo === 'Outro') || tab === 'Cobranças')) {
+      return { ...res, kind: 'records', tab, pessoas: [], geral: true, records: [{ tab, data: { ...base, 'Colaborador': GERAL } }] };
+    }
     if (!pessoas.length && !(tab === 'Alinhamentos' && timeTodo)) return { ...res, kind: 'needPerson', tab, base, porPessoa };
 
     let records;
@@ -277,6 +282,7 @@
     return { data: data || hoje, local, cliente, itens };
   }
 
+  const GERAL = 'Geral (sem pessoa)';
   function completarComPessoa(parsed, nome) {
     const r = parsed.porPessoa === false
       ? { tab: parsed.tab, data: { ...parsed.base, 'Com quem': nome, 'Responsável': nome } }
@@ -284,6 +290,6 @@
     return { ...parsed, kind: 'records', pessoas: [nome], records: [r] };
   }
 
-  const api = { parse, parseDiaristas, ehListaDiaristas, titulo, buildIndex, findPeople, findDates, findHours, completarComPessoa, norm, br, iso, fromIso, addDays };
+  const api = { GERAL, parse, parseDiaristas, ehListaDiaristas, titulo, buildIndex, findPeople, findDates, findHours, completarComPessoa, norm, br, iso, fromIso, addDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CoordParser = api;
 })(typeof self !== 'undefined' ? self : this);

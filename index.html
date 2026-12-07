@@ -417,6 +417,7 @@ async function sincronizar(manual) {
     }
     const st = await api('GET');
     Object.keys(st).forEach(k => { if (Array.isArray(st[k])) S[k] = st[k]; }); // todas as abas, inclusive as novas
+    S.ia = st.ia === true; // IA do chat ligada na planilha (chave guardada só no Apps Script)
     S.planilha = st.planilha;
     ultimoSync = new Date().toISOString();
     salvarLocal();
@@ -485,7 +486,7 @@ function cartaoRegistro(pid) {
       const v = r.data[k] ?? '';
       let inp;
       if (tipo === 'sel') inp = `<select data-k="${esc(k)}" data-i="${i}">${OPC[r.tab][k].map(o => `<option ${o === v ? 'selected' : ''} value="${esc(o)}">${esc(k === 'Código' ? o + ' · ' + CODIGOS[o] : o)}</option>`).join('')}</select>`;
-      else if (tipo === 'pessoa') inp = `<select data-k="${esc(k)}" data-i="${i}">${nomes().map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      else if (tipo === 'pessoa') inp = `<select data-k="${esc(k)}" data-i="${i}">${((r.tab === 'Observações' || r.tab === 'Cobranças') ? [P.GERAL, ...nomes()] : nomes()).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       else if (tipo === 'date') inp = `<input type="date" data-k="${esc(k)}" data-i="${i}" value="${esc(v)}">`;
       else if (tipo === 'hora') inp = `<input data-k="${esc(k)}" data-i="${i}" value="${esc(v)}" placeholder="1:30" inputmode="numeric">`;
       else inp = `<textarea rows="2" data-k="${esc(k)}" data-i="${i}">${esc(v)}</textarea>`;
@@ -494,7 +495,7 @@ function cartaoRegistro(pid) {
     return `<div class="fields" data-pid="${pid}">${campos}</div>`;
   }).join('<hr style="border:0;border-top:1px dashed var(--bd);margin:10px 0">');
   const tabs = Object.keys(CAMPOS).map(t => `<option ${t === pd.tab ? 'selected' : ''} value="${esc(t)}">${ROTULO[t]}</option>`).join('');
-  return `<div class="dest">Registrar como <select class="mudaTab" data-pid="${pid}" style="width:auto;display:inline-block;padding:3px 8px;margin-left:4px">${tabs}</select></div>
+  return `<div class="dest">${pd.ia ? '<span title="Interpretado pela IA">🤖</span> ' : ''}Registrar como <select class="mudaTab" data-pid="${pid}" style="width:auto;display:inline-block;padding:3px 8px;margin-left:4px">${tabs}</select></div>
     ${blocos}
     <div class="acts"><button class="p" data-salvar="${pid}">Salvar na planilha${pd.records.length > 1 ? ` (${pd.records.length})` : ''}</button><button class="g" data-cancelar="${pid}">Cancelar</button></div>`;
 }
@@ -538,6 +539,10 @@ function responder(texto) {
   if (r.kind === 'email') { const pid = uid(); pend[pid] = { email: r.email }; return addMsg({ de: 'b', pid, html: '' }); }
   if (r.kind === 'query' && r.q.tipo === 'atribuicoes') { irPara('time'); return addMsg({ de: 'b', html: 'Abri a aba <b>Time</b>: distribua o pessoal em <b>Atribuições de hoje</b> e copie a mensagem pronta.' }); }
   if (r.kind === 'query') return addMsg({ de: 'b', html: respostaConsulta(r.q) });
+  if (S.ia && navigator.onLine && (r.kind === 'records' || r.kind === 'needPerson')) return responderIa(texto, r);
+  mostrarLocal(texto, r);
+}
+function mostrarLocal(texto, r, nota) {
   if (r.kind === 'needPerson') {
     const pid = uid(); pend[pid] = { ...r, texto, escolher: true };
     addMsg({ de: 'b', pid, html: `<div class="dest">${ROTULO[r.tab]}</div>De quem é? <div class="acts">${ativos().map(p => `<button data-escolher="${pid}" data-nome="${esc(p.Colaborador)}">${esc(curto(p.Colaborador))}</button>`).join('')}</div>` });
@@ -545,6 +550,41 @@ function responder(texto) {
   }
   const pid = uid(); pend[pid] = { tab: r.tab, records: r.records, texto };
   addMsg({ de: 'b', pid, html: cartaoRegistro(pid) });
+  if (nota) addMsg({ de: 'b', html: `<small class="muted">${esc(nota)}</small>` });
+}
+
+/* ---------- IA do chat (Claude Haiku 5.5 via Apps Script) ----------
+   A IA só interpreta. O cartão de confirmação continua; nada grava sem você tocar em Salvar.
+   Sem internet, sem chave ou se a IA falhar: usa o interpretador local de sempre. */
+const PRECISA_PESSOA = ['Folgas', 'Ajustes Presença', 'Banco de Horas'];
+function registroDaIa(it) {
+  const c = it.colaborador, tx = it.texto;
+  const m = {
+    'Observações': { Colaborador: c, Data: it.data, Tipo: it.tipo || 'Outro', 'Fato (o que aconteceu)': tx, 'Ação tomada': '', 'Alinhado com RH?': 'Não' },
+    'Folgas': { Colaborador: c, 'Data início': it.data, 'Data fim': it.data_fim && it.data_fim > it.data ? it.data_fim : '', Tipo: it.tipo || 'Folga alinhada', 'Aprovado por': 'Álex', 'Observação': tx },
+    'Cobranças': { Colaborador: c, Data: hoje(), 'O que foi cobrado': tx, Prazo: it.prazo || '', Status: 'Aberta' },
+    'Alinhamentos': { Data: hoje(), 'Com quem': c === P.GERAL ? 'Time todo' : c, 'Responsável': c === P.GERAL ? 'Time todo' : c, Assunto: it.assunto || 'Geral', 'O que ficou combinado': tx, Prazo: it.prazo || '', Status: 'Aberto' },
+    'Ajustes Presença': { Data: it.data <= hoje() ? it.data : hoje(), Colaborador: c, 'Código': it.codigo || 'P', Motivo: tx, Origem: 'Chat (IA)' },
+    'Banco de Horas': { Colaborador: c, Data: it.data, Tipo: it.tipo || 'Crédito', 'Horas (h:mm)': it.horas || '', Motivo: tx, 'Aprovado por': 'Álex' }
+  };
+  return { tab: it.aba, data: m[it.aba] };
+}
+async function responderIa(texto, local) {
+  const mid = addMsg({ de: 'b', html: '<span class="muted">🤖 Entendendo…</span>' });
+  const tirar = () => { msgs = msgs.filter(x => x.id !== mid); LS.set('coord_msgs', msgs); };
+  let j;
+  try { j = await api('POST', { action: 'ia', texto }); }
+  catch (e) { tirar(); return mostrarLocal(texto, local, 'IA indisponível agora (' + e.message + '). Usei o interpretador do app.'); }
+  tirar();
+  const itens = (j.itens || []).filter(it => !(PRECISA_PESSOA.includes(it.aba) && it.colaborador === P.GERAL));
+  const semPessoa = (j.itens || []).filter(it => PRECISA_PESSOA.includes(it.aba) && it.colaborador === P.GERAL);
+  if (!itens.length && !semPessoa.length) return mostrarLocal(texto, local, j.duvida ? '🤖 ' + j.duvida : '');
+  const porAba = {};
+  itens.forEach(it => { (porAba[it.aba] = porAba[it.aba] || []).push(registroDaIa(it)); });
+  Object.keys(porAba).forEach(tab => { const pid = uid(); pend[pid] = { tab, records: porAba[tab], texto, ia: true }; addMsg({ de: 'b', pid, html: cartaoRegistro(pid) }); });
+  semPessoa.forEach(it => { const rec = registroDaIa(it); const pid = uid(); pend[pid] = { kind: 'needPerson', tab: it.aba, base: rec.data, porPessoa: true, texto, escolher: true };
+    addMsg({ de: 'b', pid, html: `<div class="dest">${ROTULO[it.aba]}</div>De quem é? <div class="acts">${ativos().map(p => `<button data-escolher="${pid}" data-nome="${esc(p.Colaborador)}">${esc(curto(p.Colaborador))}</button>`).join('')}</div>` }); });
+  if (j.duvida) addMsg({ de: 'b', html: `<small class="muted">🤖 ${esc(j.duvida)}</small>` });
 }
 
 function respostaConsulta(q) {

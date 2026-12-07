@@ -1,5 +1,5 @@
 // Coordenação: guarda o app para abrir sem internet. Dados da planilha não passam por aqui.
-const VERSAO = 'coord-v6';
+const VERSAO = 'coord-v7';
 const ARQUIVOS = ['./', 'index.html', 'parser.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'img/logo-kn.png', 'img/porto3.jpg'];
 
 self.addEventListener('install', e => {
