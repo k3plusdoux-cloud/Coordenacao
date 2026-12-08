@@ -187,6 +187,12 @@
     const datas = findDates(text, hoje);
     const res = { texto: text, pessoas, ambiguos: achados.ambiguos, datas };
 
+    /* saiu/voltou da conta: muda o status na Equipe (continua no time, mas sai de contagens e reportes) */
+    if (/nao faz mais parte|mudou de turno|trocou de turno|foi pra outro turno|foi para outro turno|saiu do (meu )?time|fora da conta|nao (conta|contar|contabiliza)\b.{0,40}(conta|reporte|calculo)|tira(r)?\b.{0,30}\bda conta|transferid[oa]/.test(t))
+      return { ...res, kind: 'status', status: 'Fora da conta', data: datas[0] || hoje };
+    if (/voltou (pro|para o|ao) (meu )?time|volta(r)? a contar|conta(r)? (ele|ela|com ele|com ela) de novo|volta(r)? pra conta|volta(r)? para a conta/.test(t))
+      return { ...res, kind: 'status', status: 'Ativo', data: datas[0] || hoje };
+
     /* consultas */
     if (/^(ajuda|help|\?|comandos)$/.test(t)) return { ...res, kind: 'query', q: { tipo: 'ajuda' } };
     if (/^(resumo|painel|bom dia|status)\b/.test(t)) return { ...res, kind: 'query', q: { tipo: 'resumo' } };

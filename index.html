@@ -275,7 +275,9 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 
 /* ================== dados derivados ================== */
-const ativos = () => S.equipe.filter(p => p.Colaborador && (p.Status || 'Ativo') === 'Ativo');
+// "Fora da conta": continua no time (aba Time), mas sai de contagens, escala e reportes a partir de "Fora desde"
+const ativos = () => S.equipe.filter(p => p.Colaborador && ['Ativo', 'Fora da conta'].includes(p.Status || 'Ativo'));
+const foraDaConta = (p, d) => (p.Status || '') === 'Fora da conta' && (!p['Fora desde'] || String(p['Fora desde']).slice(0, 10) <= (d || hoje()));
 const nomes = () => S.equipe.map(p => p.Colaborador).filter(Boolean);
 let idxCache = null, idxKey = '';
 function ctxParser() {
@@ -316,6 +318,7 @@ function ajusteDia(p, d) {
   return a.length ? a[a.length - 1] : null;
 }
 function codigoPresenca(p, d) {
+  if (foraDaConta(p, d)) return { cod: '', fonte: 'fora' };
   if ((p.Status || 'Ativo') === 'Desligado') return { cod: 'D', fonte: 'status' };
   const a = ajusteDia(p, d);
   if (a && a['Código']) return { cod: String(a['Código']).trim().toUpperCase(), fonte: 'ajuste', a };
@@ -327,6 +330,7 @@ function codigoPresenca(p, d) {
 }
 function situacao(p, d) {
   const c = codigoPresenca(p, d);
+  if (c.fonte === 'fora') return { tipo: 'fora', txt: 'Fora da conta' };
   if (c.fonte === 'sem') return { tipo: 'sem', txt: 'Sem escala' };
   if (c.cod === 'P') return { tipo: 'trab', txt: c.fonte === 'ajuste' ? 'Presente' : 'Trabalho' };
   if (c.cod === 'F' && c.fonte === 'escala') return { tipo: 'dsr', txt: 'DSR' };
@@ -337,14 +341,17 @@ function situacao(p, d) {
 const CAT_CODIGO = { P: 'Presente', F: 'DSR', X: 'Férias', LC: 'Licença', G: 'Abono/Justificado', I: 'Injustificado', A: 'Atestado', V: 'Viagem a trabalho', AF: 'Afastado INSS' };
 function categoria(p, d) {
   const c = codigoPresenca(p, d);
+  if (c.fonte === 'fora') return null; // fora da conta: não entra no reporte
   if (!c.cod) return 'Presente'; // sem escala cadastrada: conta como presente (o cartão avisa)
   return CAT_CODIGO[c.cod] || null; // D (desligado) não entra
 }
-const noReporte = () => ativos().filter(p => !ehJA(p)); // jovens aprendizes ficam fora do reporte
+// quem entra no reporte/contagens no dia d: sem JA e sem quem está "fora da conta"
+const noReporte = d => ativos().filter(p => !ehJA(p) && !foraDaConta(p, d));
+const doMes = () => ativos().filter(p => !ehJA(p)); // totais do mês: os dias "fora" já saem pelo código vazio
 function reporteTexto(d) {
   const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado', 'Viagem a trabalho', 'Afastado INSS'];
   const g = {}; cats.forEach(c => g[c] = []);
-  noReporte().forEach(p => { const c = categoria(p, d); if (c) g[c].push(p.Colaborador); });
+  noReporte(d).forEach(p => { const c = categoria(p, d); if (c) g[c].push(p.Colaborador); });
   const di = diaristasDia(d);
   const L = [`*Controle de Absenteísmo   ${br(d)}*`, `*Inventário - SDF1*`, '',
     `*✅Presente:* ${g.Presente.length}`, `*👷🏽‍♂️Diaristas:* ${di.length}`, `*🛄Férias:* ${g['Férias'].length}`, `*🖊️Licença:* ${g['Licença'].length}`,
@@ -359,7 +366,7 @@ function reporteTexto(d) {
 // números do dia no padrão da planilha (só quem entra no reporte)
 function numerosDia(d) {
   const n = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0 };
-  noReporte().forEach(p => { const c = codigoPresenca(p, d).cod; if (c in n) n[c]++; });
+  noReporte(d).forEach(p => { const c = codigoPresenca(p, d).cod; if (c in n) n[c]++; });
   const base = n.P + n.A + n.I + n.G + n.V;
   return { ...n, abs: base ? (n.A + n.I) / base : 0, ausentes: n.F + n.A + n.I + n.G + n.X + n.LC + n.AF };
 }
@@ -375,7 +382,7 @@ function cartaoReporte(d, id) {
 
 function resumoDia(d) {
   const r = { dsr: [], fol: [], trab: [], sem: [] };
-  noReporte().forEach(p => { const s = situacao(p, d); r[s.tipo].push({ p, s }); }); // JA fora das contagens
+  noReporte(d).forEach(p => { const s = situacao(p, d); r[s.tipo].push({ p, s }); }); // JA e "fora da conta" fora das contagens
   return r;
 }
 function situacaoCobranca(c) {
@@ -539,6 +546,10 @@ function responder(texto) {
   if (r.kind === 'email') { const pid = uid(); pend[pid] = { email: r.email }; return addMsg({ de: 'b', pid, html: '' }); }
   if (r.kind === 'query' && r.q.tipo === 'atribuicoes') { irPara('time'); return addMsg({ de: 'b', html: 'Abri a aba <b>Time</b>: distribua o pessoal em <b>Atribuições de hoje</b> e copie a mensagem pronta.' }); }
   if (r.kind === 'query') return addMsg({ de: 'b', html: respostaConsulta(r.q) });
+  if (r.kind === 'status') {
+    const pid = uid(); pend[pid] = { status: { nome: r.pessoas[0] || '', valor: r.status, data: r.data, texto } };
+    return addMsg({ de: 'b', pid, html: cartaoStatus(pid) });
+  }
   if (S.ia && navigator.onLine && (r.kind === 'records' || r.kind === 'needPerson')) return responderIa(texto, r);
   mostrarLocal(texto, r);
 }
@@ -551,6 +562,30 @@ function mostrarLocal(texto, r, nota) {
   const pid = uid(); pend[pid] = { tab: r.tab, records: r.records, texto };
   addMsg({ de: 'b', pid, html: cartaoRegistro(pid) });
   if (nota) addMsg({ de: 'b', html: `<small class="muted">${esc(nota)}</small>` });
+}
+
+/* ---------- tirar/voltar da conta (Status na aba Equipe) ---------- */
+function cartaoStatus(pid) {
+  const x = pend[pid].status; const sai = x.valor === 'Fora da conta';
+  const lista = S.equipe.filter(p => p.Colaborador).map(p => p.Colaborador);
+  return `<div class="dest">${sai ? '🚪 Tirar da conta' : '↩️ Voltar para a conta'}</div>
+    <div class="fields" data-pid="${pid}">
+      <label class="full">Colaborador<select data-sk="nome" data-pid="${pid}"><option value="">Selecione…</option>${lista.map(n => `<option ${n === x.nome ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      ${sai ? `<label>A partir de<input type="date" data-sk="data" data-pid="${pid}" value="${esc(x.data)}"></label>` : ''}</div>
+    <p class="muted" style="font-size:12.5px;margin:6px 2px">${sai ? 'Continua na aba Time, mas sai da escala, da presença, do %ABS e do reporte a partir dessa data. Os dias anteriores ficam como estavam. Para tirar de vez do time, me fale.' : 'Volta a entrar na escala, presença, %ABS e reporte a partir de hoje.'}</p>
+    <div class="acts"><button class="p" data-status="${pid}">${sai ? 'Tirar da conta' : 'Voltar para a conta'}</button><button class="g" data-cancelar="${pid}">Cancelar</button></div>`;
+}
+async function aplicarStatus(pid) {
+  const x = pend[pid].status; const p = S.equipe.find(q => q.Colaborador === x.nome);
+  if (!p) return toast('Escolha o colaborador');
+  if (!p._row) return toast('Sincronize a planilha antes');
+  const sai = x.valor === 'Fora da conta';
+  const obsAnt = String(p['Observação'] || '');
+  const nota = sai ? `Fora da conta desde ${br(x.data)}: ${x.texto}`.slice(0, 300) : '';
+  const data = { Status: x.valor, 'Fora desde': sai ? x.data : '', 'Observação': sai ? (obsAnt ? obsAnt + ' | ' : '') + nota : obsAnt.replace(/\s*\|?\s*Fora da conta desde [^|]*/g, '').trim() };
+  delete pend[pid];
+  const m = msgs.find(q => q.pid === pid); if (m) { m.pid = null; m.html = sai ? `<b>🚪 ${esc(curto(x.nome))}</b> fora da conta a partir de ${br(x.data)}.<br><small class="muted">Saiu da escala, presença, %ABS e reporte. Continua na aba Time.</small>` : `<b>↩️ ${esc(curto(x.nome))}</b> voltou para a conta.`; LS.set('coord_msgs', msgs); }
+  await atualizarLinha('Equipe', p._row, data, 'equipe');
 }
 
 /* ---------- IA do chat (Claude Haiku 5.5 via Apps Script) ----------
@@ -682,7 +717,7 @@ function renderMsgs(scroll) {
   box.innerHTML = msgs.map(m => {
     if (m.de === 'u') return `<div class="m u">${esc(m.txt)}<small class="h">${hora(m.ts)}</small></div>`;
     const pp = m.pid && pend[m.pid];
-    const html = pp && pp.lembrete ? cartaoLembrete(m.pid) : pp && pp.email ? cartaoEmail(m.pid) : m.pid && pend[m.pid] && pend[m.pid].diaristas ? cartaoDiaristas(m.pid) : m.pid && pend[m.pid] && !pend[m.pid].escolher ? cartaoRegistro(m.pid) : m.html;
+    const html = pp && pp.status ? cartaoStatus(m.pid) : pp && pp.lembrete ? cartaoLembrete(m.pid) : pp && pp.email ? cartaoEmail(m.pid) : m.pid && pend[m.pid] && pend[m.pid].diaristas ? cartaoDiaristas(m.pid) : m.pid && pend[m.pid] && !pend[m.pid].escolher ? cartaoRegistro(m.pid) : m.html;
     return `<div class="m b" data-id="${m.id}">${html}${m.res ? `<div class="res">${m.res}</div>` : ''}<small class="h">${hora(m.ts)}</small></div>`;
   }).join('');
   if (scroll) box.scrollTop = box.scrollHeight;
@@ -722,6 +757,7 @@ document.addEventListener('change', e => {
     return;
   }
   if (t.dataset.atrib !== undefined) { const d = hoje(); const m = mapaAtrib(d); if (t.value) m[t.dataset.atrib] = t.value; else delete m[t.dataset.atrib]; LS.set('coord_atrib_' + d, m); renderTime(); return; }
+  if (t.dataset.sk && pend[t.dataset.pid] && pend[t.dataset.pid].status) { pend[t.dataset.pid].status[t.dataset.sk] = t.value; return; }
   if (t.dataset.lk && pend[t.dataset.pid]) { pend[t.dataset.pid].lembrete[t.dataset.lk] = t.value; return; }
   if (t.dataset.ek && pend[t.dataset.pid]) { pend[t.dataset.pid].email[t.dataset.ek] = t.value; return; }
   if (t.dataset.dk && pend[t.dataset.pid]) { pend[t.dataset.pid].lista[t.dataset.dk] = t.value; if (t.dataset.dk === 'data') renderMsgs(false); return; }
@@ -747,6 +783,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.salvar) salvarPendente(b.dataset.salvar);
   if (b.dataset.cancelar) { delete pend[b.dataset.cancelar]; const m = msgs.find(x => x.pid === b.dataset.cancelar); if (m) { m.pid = null; m.html = '<span class="muted">Cancelado.</span>'; } LS.set('coord_msgs', msgs); renderMsgs(false); }
+  if (b.dataset.status) { aplicarStatus(b.dataset.status); return; }
   if (b.dataset.escolher) {
     const pd = pend[b.dataset.escolher]; if (!pd) return;
     const r = P.completarComPessoa(pd, b.dataset.nome);
@@ -873,7 +910,7 @@ function renderPainel() {
 }
 function cartaoAbsMes() {
   const m = hoje().slice(0, 7); const dias = diasDoMes(m); const n = numerosDia(hoje());
-  const tot = noReporte().map(p => ({ p, t: totaisPessoa(p, dias) }));
+  const tot = doMes().map(p => ({ p, t: totaisPessoa(p, dias) }));
   const s = tot.reduce((a, x) => { ['P', 'A', 'I', 'G', 'V'].forEach(k => a[k] += x.t[k]); return a; }, { P: 0, A: 0, I: 0, G: 0, V: 0 });
   const base = s.P + s.A + s.I + s.G + s.V;
   const of = tot.filter(x => x.t.A + x.t.I).sort((a, b) => (b.t.I + b.t.A) - (a.t.I + a.t.A)).slice(0, 3);
@@ -913,7 +950,7 @@ function totaisPessoa(p, dias) {
 function blocoPresencaHoje() {
   const d = hoje(); const n = numerosDia(d);
   const jas = ativos().filter(ehJA);
-  const fora = noReporte().map(p => ({ p, c: codigoPresenca(p, d) })).filter(x => x.c.cod && x.c.cod !== 'P');
+  const fora = noReporte(d).map(p => ({ p, c: codigoPresenca(p, d) })).filter(x => x.c.cod && x.c.cod !== 'P');
   return `<div class="card"><h3>✅ Presença de hoje · ${br(d)}<span class="ct">automática pela escala</span></h3>
     <div class="kpis" style="margin-bottom:8px">
       <div class="kpi" style="--c:var(--ok)"><b>${n.P}</b><span>Presentes</span></div>
@@ -931,7 +968,7 @@ function renderPresenca() {
   const m = presMes || hoje().slice(0, 7);
   const dias = diasDoMes(m); const ps = pessoasPresenca();
   const ate = dias.filter(d => d <= hoje());
-  const tot = noReporte().map(p => ({ p, t: totaisPessoa(p, dias) }));
+  const tot = doMes().map(p => ({ p, t: totaisPessoa(p, dias) }));
   const soma = tot.reduce((a, x) => { ['P', 'A', 'I', 'G', 'V'].forEach(k => a[k] += x.t[k]); return a; }, { P: 0, A: 0, I: 0, G: 0, V: 0 });
   const baseMes = soma.P + soma.A + soma.I + soma.G + soma.V;
   const ofens = tot.filter(x => x.t.A + x.t.I).sort((a, b) => (b.t.I + b.t.A) - (a.t.I + a.t.A) || b.t.I - a.t.I).slice(0, 5);
