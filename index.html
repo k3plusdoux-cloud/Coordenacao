@@ -313,12 +313,15 @@ const CODIGOS = {
 const TIPO_CODIGO = { 'Férias': 'X', 'Atestado': 'A', 'Falta injustificada': 'I', 'Falta justificada': 'G', 'Outro': 'G', 'Licença': 'LC', 'INSS': 'AF', 'Viagem a trabalho': 'V' };
 const ajustes = () => linhas('ajustes_presenca', 'Ajustes Presença');
 const ehJA = p => String(p.Função || '').trim().toUpperCase() === 'JA';
+const ehCoord = p => String(p.Função || '').trim().toLowerCase() === 'coordenador'; // coordenador aparece, mas não entra nas contagens
+const antesAdmissao = (p, d) => { const a = String(p['Admissão'] || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(a) && (d || hoje()) < a; };
 function ajusteDia(p, d) {
   const a = ajustes().filter(x => x.Colaborador === p.Colaborador && String(x.Data).slice(0, 10) === d);
   return a.length ? a[a.length - 1] : null;
 }
 function codigoPresenca(p, d) {
   if (foraDaConta(p, d)) return { cod: '', fonte: 'fora' };
+  if (antesAdmissao(p, d)) return { cod: '', fonte: 'antes' };
   if ((p.Status || 'Ativo') === 'Desligado') return { cod: 'D', fonte: 'status' };
   const a = ajusteDia(p, d);
   if (a && a['Código']) return { cod: String(a['Código']).trim().toUpperCase(), fonte: 'ajuste', a };
@@ -331,6 +334,7 @@ function codigoPresenca(p, d) {
 function situacao(p, d) {
   const c = codigoPresenca(p, d);
   if (c.fonte === 'fora') return { tipo: 'fora', txt: 'Fora da conta' };
+  if (c.fonte === 'antes') return { tipo: 'fora', txt: 'Ainda não estava no time' };
   if (c.fonte === 'sem') return { tipo: 'sem', txt: 'Sem escala' };
   if (c.cod === 'P') return { tipo: 'trab', txt: c.fonte === 'ajuste' ? 'Presente' : 'Trabalho' };
   if (c.cod === 'F' && c.fonte === 'escala') return { tipo: 'dsr', txt: 'DSR' };
@@ -341,13 +345,13 @@ function situacao(p, d) {
 const CAT_CODIGO = { P: 'Presente', F: 'DSR', X: 'Férias', LC: 'Licença', G: 'Abono/Justificado', I: 'Injustificado', A: 'Atestado', V: 'Viagem a trabalho', AF: 'Afastado INSS' };
 function categoria(p, d) {
   const c = codigoPresenca(p, d);
-  if (c.fonte === 'fora') return null; // fora da conta: não entra no reporte
+  if (c.fonte === 'fora' || c.fonte === 'antes') return null; // fora da conta ou antes de entrar no time: não entra no reporte
   if (!c.cod) return 'Presente'; // sem escala cadastrada: conta como presente (o cartão avisa)
   return CAT_CODIGO[c.cod] || null; // D (desligado) não entra
 }
 // quem entra no reporte/contagens no dia d: sem JA e sem quem está "fora da conta"
-const noReporte = d => ativos().filter(p => !ehJA(p) && !foraDaConta(p, d));
-const doMes = () => ativos().filter(p => !ehJA(p)); // totais do mês: os dias "fora" já saem pelo código vazio
+const noReporte = d => ativos().filter(p => !ehJA(p) && !ehCoord(p) && !foraDaConta(p, d) && !antesAdmissao(p, d));
+const doMes = () => ativos().filter(p => !ehJA(p) && !ehCoord(p)); // totais do mês: os dias "fora" já saem pelo código vazio
 function reporteTexto(d) {
   const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado', 'Viagem a trabalho', 'Afastado INSS'];
   const g = {}; cats.forEach(c => g[c] = []);
