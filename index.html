@@ -173,7 +173,7 @@ section[hidden]{display:none!important}
 .cd{display:inline-grid;place-items:center;min-width:26px;height:22px;border-radius:6px;font-weight:800;font-size:11px}
 .cd-P{background:#0a3d91;color:#fff}.cd-F{background:#cacfd6;color:#334}.cd-A{background:#c2410c;color:#fff}.cd-I{background:#d92626;color:#fff}
 .cd-X{background:#0ea5e9;color:#fff}.cd-G{background:#b8870a;color:#fff}.cd-LC{background:#f9a8d4;color:#831843}.cd-V{background:#a5b4fc;color:#312e81}
-.cd-AF{background:#5eead4;color:#134e4a}.cd-D{background:#000;color:#fff}
+.cd-AF{background:#5eead4;color:#134e4a}.cd-FE{background:#7c3aed;color:#fff}.cd-D{background:#000;color:#fff}
 .legenda{display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px;color:var(--mu);font-weight:600}
 .legenda>span{display:inline-flex;align-items:center;gap:4px}
 .codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:10px 0}
@@ -308,7 +308,7 @@ function escalaDia(d) { return S.escala.find(r => r.Data === d) || null; }
    folga/ausência lançada → código do tipo; DSR na escala → F; trabalho na escala → P. */
 const CODIGOS = {
   P: 'Presença', F: 'Folga / DSR', A: 'Atestado', I: 'Falta injustificada', G: 'Abono / justificado',
-  X: 'Férias', LC: 'Licença', V: 'Viagem a trabalho', AF: 'Afastado INSS', D: 'Desligado'
+  X: 'Férias', LC: 'Licença', V: 'Viagem a trabalho', AF: 'Afastado INSS', FE: 'Feriado', D: 'Desligado'
 };
 const TIPO_CODIGO = { 'Férias': 'X', 'Atestado': 'A', 'Falta injustificada': 'I', 'Falta justificada': 'G', 'Outro': 'G', 'Licença': 'LC', 'INSS': 'AF', 'Viagem a trabalho': 'V' };
 const ajustes = () => linhas('ajustes_presenca', 'Ajustes Presença');
@@ -329,7 +329,7 @@ function codigoPresenca(p, d) {
   if (f) return { cod: TIPO_CODIGO[f.Tipo] || 'F', fonte: 'folga', f };
   const e = escalaDia(d);
   if (!e || !e[p.DSR]) return { cod: '', fonte: 'sem' };
-  return { cod: e[p.DSR] === 'DSR' ? 'F' : 'P', fonte: 'escala' };
+  return { cod: e[p.DSR] === 'DSR' ? 'F' : e[p.DSR] === 'Feriado' ? 'FE' : 'P', fonte: 'escala' }; // feriado: DSR no dia = F, escalado = FE
 }
 function situacao(p, d) {
   const c = codigoPresenca(p, d);
@@ -342,7 +342,7 @@ function situacao(p, d) {
   return { tipo: 'fol', txt, f: c.f, cod: c.cod };
 }
 // categoria do reporte de absenteísmo (a partir do código de presença)
-const CAT_CODIGO = { P: 'Presente', F: 'DSR', X: 'Férias', LC: 'Licença', G: 'Abono/Justificado', I: 'Injustificado', A: 'Atestado', V: 'Viagem a trabalho', AF: 'Afastado INSS' };
+const CAT_CODIGO = { P: 'Presente', F: 'DSR', X: 'Férias', LC: 'Licença', G: 'Abono/Justificado', I: 'Injustificado', A: 'Atestado', V: 'Viagem a trabalho', AF: 'Afastado INSS', FE: 'Feriado' };
 function categoria(p, d) {
   const c = codigoPresenca(p, d);
   if (c.fonte === 'fora' || c.fonte === 'antes') return null; // fora da conta ou antes de entrar no time: não entra no reporte
@@ -353,7 +353,7 @@ function categoria(p, d) {
 const noReporte = d => ativos().filter(p => !ehJA(p) && !ehCoord(p) && !foraDaConta(p, d) && !antesAdmissao(p, d));
 const doMes = () => ativos().filter(p => !ehJA(p) && !ehCoord(p)); // totais do mês: os dias "fora" já saem pelo código vazio
 function reporteTexto(d) {
-  const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado', 'Viagem a trabalho', 'Afastado INSS'];
+  const cats = ['Presente', 'Férias', 'Licença', 'DSR', 'Abono/Justificado', 'Injustificado', 'Atestado', 'Viagem a trabalho', 'Afastado INSS', 'Feriado'];
   const g = {}; cats.forEach(c => g[c] = []);
   noReporte(d).forEach(p => { const c = categoria(p, d); if (c) g[c].push(p.Colaborador); });
   const di = diaristasDia(d);
@@ -362,6 +362,7 @@ function reporteTexto(d) {
     `*⚠DSR:* ${g.DSR.length}`, `*🎣Abono/Justificado:* ${g['Abono/Justificado'].length}`, `*❌Injustificado:* ${g.Injustificado.length}`, `*🤧Atestado:* ${g.Atestado.length}`];
   if (g['Viagem a trabalho'].length) L.push(`*✈️Viagem a trabalho:* ${g['Viagem a trabalho'].length}`);
   if (g['Afastado INSS'].length) L.push(`*🏥Afastado INSS:* ${g['Afastado INSS'].length}`);
+  if (g['Feriado'].length) L.push(`*🎉Feriado:* ${g['Feriado'].length}`);
   if (di.length) L.push('', '*Diaristas*', ...di.map(x => `${x.Nome} - ${x['Horário'] || ''}`.trim()));
   cats.filter(c => c !== 'Presente' && g[c].length).forEach(c => L.push('', `*${c}*`, ...g[c]));
   L.push('', '*Presentes*', ...g.Presente);
@@ -369,10 +370,10 @@ function reporteTexto(d) {
 }
 // números do dia no padrão da planilha (só quem entra no reporte)
 function numerosDia(d) {
-  const n = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0 };
+  const n = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0, FE: 0 };
   noReporte(d).forEach(p => { const c = codigoPresenca(p, d).cod; if (c in n) n[c]++; });
   const base = n.P + n.A + n.I + n.G + n.V;
-  return { ...n, abs: base ? (n.A + n.I) / base : 0, ausentes: n.F + n.A + n.I + n.G + n.X + n.LC + n.AF };
+  return { ...n, abs: base ? (n.A + n.I) / base : 0, ausentes: n.F + n.A + n.I + n.G + n.X + n.LC + n.AF + n.FE };
 }
 const pct = x => (x * 100).toFixed(1).replace('.', ',') + '%';
 function cartaoReporte(d, id) {
@@ -476,7 +477,7 @@ function hora(ts) { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d
 const OPC = {
   'Observações': { Tipo: ['Elogio', 'Feedback positivo', 'Feedback de correção', 'Atraso', 'Falta', 'Advertência verbal', 'Advertência escrita', 'Suspensão', 'Entrega', 'Outro'] },
   'Folgas': { Tipo: ['Folga alinhada', 'Troca de folga', 'Férias', 'Licença', 'INSS', 'Viagem a trabalho', 'Banco de horas', 'Atestado', 'Falta justificada', 'Falta injustificada', 'Outro'] },
-  'Ajustes Presença': { 'Código': ['P', 'F', 'A', 'I', 'G', 'X', 'LC', 'V', 'AF'] },
+  'Ajustes Presença': { 'Código': ['P', 'F', 'A', 'I', 'G', 'X', 'LC', 'V', 'AF', 'FE'] },
   'Banco de Horas': { Tipo: ['Crédito', 'Débito'] },
   'Cobranças': {}, 'Alinhamentos': {}
 };
@@ -946,7 +947,7 @@ function pessoasPresenca() {
   return S.equipe.filter(p => p.Colaborador).slice().sort((a, b) => (ehJA(a) - ehJA(b)) || (a.Turno || '').localeCompare(b.Turno || '') || a.Colaborador.localeCompare(b.Colaborador));
 }
 function totaisPessoa(p, dias) {
-  const t = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0 };
+  const t = { P: 0, F: 0, A: 0, I: 0, G: 0, X: 0, LC: 0, V: 0, AF: 0, FE: 0 };
   dias.filter(d => d <= hoje()).forEach(d => { const c = codigoPresenca(p, d).cod; if (c in t) t[c]++; });
   const base = t.P + t.A + t.I + t.G + t.V;
   return { ...t, abs: base ? (t.A + t.I) / base : 0 };
